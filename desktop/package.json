@@ -1,0 +1,68 @@
+{
+  "name": "rehabbridge-desktop",
+  "productName": "RehabBridge",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Offline home movement and speech practice",
+  "author": "RehabBridge",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "npm run build:renderer && electron .",
+    "build:renderer": "npm --prefix ../frontend run build:desktop",
+    "build:backend": "node scripts/build-backend.cjs",
+    "pack": "npm run build:renderer && npm run build:backend && electron-builder --dir",
+    "dist": "npm run build:renderer && npm run build:backend && electron-builder",
+    "test": "node --test tests/*.test.cjs",
+    "test:e2e": "node tests/electron-smoke.cjs"
+  },
+  "build": {
+    "appId": "local.rehabbridge.desktop",
+    "asar": true,
+    "files": [
+      "main.cjs",
+      "security.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "renderer-dist",
+        "to": "renderer"
+      },
+      {
+        "from": "backend-dist/rehabbridge-api",
+        "to": "backend"
+      }
+    ],
+    "mac": {
+      "identity": "-",
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist",
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.healthcare-fitness",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Камера показывает ваше движение и служит зеркалом. Видео не записывается.",
+        "NSMicrophoneUsageDescription": "Микрофон записывает речевые упражнения только с вашего согласия."
+      }
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Education"
+    },
+    "directories": {
+      "output": "release"
+    }
+  },
+  "devDependencies": {
+    "electron": "44.4.3",
+    "electron-builder": "26.15.3"
+  }
+}

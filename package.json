@@ -1,0 +1,15 @@
+{
+  "name": "afterstroke",
+  "version": "0.2.0",
+  "private": true,
+  "scripts": {
+    "setup:js": "npm --prefix frontend ci && npm --prefix desktop ci",
+    "start": "npm --prefix desktop start",
+    "build": "npm --prefix frontend run build:desktop",
+    "pack": "npm --prefix desktop run pack",
+    "lint": "npm --prefix frontend run lint",
+    "typecheck": "npm --prefix frontend run typecheck",
+    "test": "npm --prefix frontend test && npm --prefix desktop test",
+    "test:e2e": "npm --prefix desktop run test:e2e"
+  }
+}
