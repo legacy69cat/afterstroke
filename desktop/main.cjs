@@ -6,7 +6,9 @@ const { sameOrigin, allowLocalRequest, allowMedia } = require('./security.cjs');
 
 let child, window, stopping = false;
 app.setName(process.env.REHAB_APP_NAME || 'RehabBridge');
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+// E2E uses an isolated temporary profile and must not contend with a user's packaged app.
+// Production keeps the single-instance guard.
+if (!process.env.REHAB_TEST_DATA_DIR && !app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on('second-instance', () => { window?.show(); window?.focus(); });
   app.whenReady().then(launch).catch(error => {

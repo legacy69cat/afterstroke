@@ -17,6 +17,7 @@ export type Profile = {
 export type Feedback = {
   elapsed_seconds: number;
   manual_reps: number;
+  technical_reps?: number | null;
   step: number;
   pain: "none" | "mild" | "strong" | null;
   fatigue: "none" | "medium" | "strong" | null;
@@ -63,6 +64,7 @@ export function feedbackOf(session: Feedback): Feedback {
   const {
     elapsed_seconds,
     manual_reps,
+    technical_reps,
     step,
     pain,
     fatigue,
@@ -73,6 +75,7 @@ export function feedbackOf(session: Feedback): Feedback {
   return {
     elapsed_seconds,
     manual_reps,
+    technical_reps: technical_reps ?? null,
     step,
     pain,
     fatigue,

@@ -267,7 +267,7 @@ function App() {
                           </p>
                           <p className="muted">
                             {exercise.type === "movement"
-                              ? "Камера-зеркало · ручной счёт повторов"
+                              ? "Камера-зеркало · ваш и технический счёт повторов"
                               : "Микрофон · прослушивание своей записи"}
                           </p>
                           <button
@@ -416,8 +416,8 @@ function App() {
                 </section>
                 <h2>Сравнение с первым занятием</h2>
                 <p className="muted">
-                  Сравниваем одинаковые упражнения. Повторы отмечены вручную;
-                  больше повторов не обязательно означает улучшение.
+                  Сравниваем одинаковые упражнения. Ваш счёт и технический счёт
+                  камеры — ориентиры; больше повторов не обязательно означает улучшение.
                 </p>
                 {exercises
                   .filter((e) => completed.some((s) => s.exercise_id === e.id))
@@ -440,6 +440,9 @@ function App() {
                                 {exercise.type === "movement" && (
                                   <th>Ручной счёт</th>
                                 )}
+                                {exercise.type === "movement" && (
+                                  <th>Камера</th>
+                                )}
                                 <th>Боль</th>
                                 <th>Усталость</th>
                               </tr>
@@ -457,6 +460,9 @@ function App() {
                                   <td>{formatTime(s.elapsed_seconds)}</td>
                                   {exercise.type === "movement" && (
                                     <td>{s.manual_reps}</td>
+                                  )}
+                                  {exercise.type === "movement" && (
+                                    <td>{s.technical_reps ?? "—"}</td>
                                   )}
                                   <td>{s.pain ? mood[s.pain] : "—"}</td>
                                   <td>{s.fatigue ? mood[s.fatigue] : "—"}</td>
@@ -507,7 +513,7 @@ function App() {
                     </div>
                     <p>
                       {session.type === "movement"
-                        ? `${session.manual_reps} повторов · ручной счёт`
+                        ? `${session.manual_reps} повторов · ваш счёт${session.technical_reps != null ? ` · ${session.technical_reps} по камере` : ""}`
                         : "Речевая практика"}
                       {session.pain && ` · боль: ${mood[session.pain]}`}
                       {session.fatigue &&

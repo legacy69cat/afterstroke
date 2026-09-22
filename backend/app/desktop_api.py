@@ -123,6 +123,7 @@ class SessionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     elapsed_seconds: int = Field(ge=0, le=7200)
     manual_reps: int = Field(ge=0, le=1000)
+    technical_reps: int | None = Field(default=None, ge=0, le=1000)
     step: int = Field(ge=0, le=2)
     pain: Literal["none", "mild", "strong"] | None = None
     fatigue: Literal["none", "medium", "strong"] | None = None
@@ -318,6 +319,7 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
                 "completed_at": None,
                 "elapsed_seconds": 0,
                 "manual_reps": 0,
+                "technical_reps": None,
                 "step": 0,
                 "pain": None,
                 "fatigue": None,

@@ -83,6 +83,14 @@ def test_session_roundtrip_and_no_invented_metrics(desktop):
     assert desktop.get("/api/desktop/sessions").json() == []
 
 
+def test_technical_rep_count_is_kept_separate_from_manual_count(desktop):
+    item = start(desktop)
+    route = f"/api/desktop/sessions/{item['id']}"
+    result = desktop.put(route, json=feedback(technical_reps=3)).json()
+    assert result["manual_reps"] == 2
+    assert result["technical_reps"] == 3
+
+
 def test_one_draft_and_valid_exercise(desktop):
     assert desktop.post("/api/desktop/sessions", json={"exercise_id": "fake"}).status_code == 422
     start(desktop)

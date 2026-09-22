@@ -541,6 +541,14 @@ input[type="radio"] {
 .camera-active video {
   visibility: visible;
 }
+.movement-overlay {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  transform: scaleX(-1);
+  width: 100%;
+}
 .camera-empty {
   padding: 32px;
   text-align: center;
@@ -598,6 +606,32 @@ input[type="radio"] {
   font-size: 2rem;
   min-width: 30px;
   font-variant-numeric: tabular-nums;
+}
+.technical-counter {
+  border-left: 2px solid var(--primary);
+  margin: 26px 0;
+  padding: 4px 0 4px 18px;
+}
+.technical-counter h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+.technical-counter .row-between > span {
+  color: var(--secondary);
+  font-size: 0.82rem;
+}
+.technical-counter p {
+  margin: 10px 0;
+}
+.technical-count {
+  font-size: 2.2rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.technical-count span {
+  color: var(--secondary);
+  font-size: 1rem;
+  font-weight: 400;
 }
 .safety-actions {
   display: flex;

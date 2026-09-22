@@ -33,6 +33,7 @@ const path = require('node:path');
     await expect(page.getByRole('button', { name: 'Выключить камеру' })).toBeVisible();
     await expect.poll(() => page.locator('video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
     await page.getByRole('button', { name: 'Начать занятие', exact: true }).click();
+    await expect(page.getByText('Счёт с камеры', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Повтор выполнен' }).click({ clickCount: 2 });
     await expect(page.getByRole('button', { name: 'Завершить', exact: true })).toBeEnabled();
     await page.screenshot({ path: path.join(screenshots, 'movement.png'), fullPage: true });

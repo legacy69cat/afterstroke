@@ -9,6 +9,7 @@ import {
   Session,
 } from "./api";
 import { useMedia } from "./use-media";
+import { useMovementGuide } from "./movement-guide";
 
 export function SessionPlayer({
   initial,
@@ -37,7 +38,19 @@ export function SessionPlayer({
   const [uploaded, setUploaded] = useState(initial.has_audio);
   const [uploadedBlob, setUploadedBlob] = useState<Blob | null>(null);
   const [manual, setManual] = useState(false);
-  const { attachVideo, ...media } = useMedia();
+  const { attachVideo, videoElement, ...media } = useMedia();
+  const {
+    canvas: movementCanvas,
+    error: movementError,
+    reps: movementReps,
+    incomplete: movementIncomplete,
+    fast: movementFast,
+    quality: movementQuality,
+    prompt: movementPrompt,
+    start: startMovementGuide,
+    stop: stopMovementGuide,
+    snapshot: movementSnapshot,
+  } = useMovementGuide(videoElement, exercise.id);
   const finishing = useRef(false);
 
   const persist = useCallback(
@@ -108,6 +121,7 @@ export function SessionPlayer({
     clock.current = null;
     setRunning(false);
     media.stopRecording();
+    if (exercise.type === "movement") stopMovementGuide();
     window.speechSynthesis?.cancel();
   }
   function speak() {
@@ -119,6 +133,7 @@ export function SessionPlayer({
     window.speechSynthesis.speak(speech);
   }
   function start() {
+    if (exercise.type === "movement" && media.cameraOn) void startMovementGuide();
     clock.current = { start: performance.now(), elapsed: data.elapsed_seconds };
     setRunning(true);
     if (profile.voice) speak();
@@ -172,7 +187,11 @@ export function SessionPlayer({
     setSaving(true);
     setError("");
     try {
-      await persist(current.current);
+      const technical = exercise.type === "movement" && media.cameraOn ? movementSnapshot().reps : null;
+      const finalValue = { ...current.current, technical_reps: technical };
+      current.current = finalValue;
+      setData(finalValue);
+      await persist(finalValue);
       await saveAudio();
       if (complete)
         await api(`/sessions/${initial.id}/complete`, "POST", current.current);
@@ -226,6 +245,7 @@ export function SessionPlayer({
               playsInline
               aria-label="Зеркальное изображение с камеры"
             />
+            {exercise.type === "movement" && media.cameraOn && <canvas ref={movementCanvas} className="movement-overlay" aria-hidden="true" />}
             {!media.cameraOn && (
               <div className="camera-empty">
                 <span className="camera-symbol" aria-hidden="true">
@@ -252,12 +272,12 @@ export function SessionPlayer({
             )}
           </div>
           <div className="media-caption">
-            <span>Видео не записывается. Автоматического анализа нет.</span>
+            <span>{exercise.type === "movement" ? "Видео не записывается. Технический счёт работает только локально." : "Видео не записывается. Автоматического анализа нет."}</span>
             {media.cameraOn && (
               <button
                 type="button"
                 className="text-action"
-                onClick={media.disableCamera}
+                onClick={() => { stopMovementGuide(); media.disableCamera(); }}
               >
                 Выключить камеру
               </button>
@@ -372,6 +392,7 @@ export function SessionPlayer({
               {media.error}
             </div>
           )}
+          {exercise.type === "movement" && movementError && <div className="error" role="alert">{movementError}</div>}
         </section>
         <section className="instruction-column">
           {!review ? (
@@ -412,7 +433,7 @@ export function SessionPlayer({
               </div>
               {exercise.type === "movement" && (
                 <div className="manual-counter">
-                  <span>Повторы · отмечаете вы</span>
+                  <span>Ваш счёт повторов</span>
                   <div>
                     <button
                       type="button"
@@ -438,6 +459,15 @@ export function SessionPlayer({
                   </div>
                 </div>
               )}
+              {exercise.type === "movement" && media.cameraOn && (
+                <section className="technical-counter" aria-live="polite">
+                  <div className="row-between"><h3>Счёт с камеры</h3><span>технический ориентир</span></div>
+                  <p className="technical-count">{movementReps} <span>повторов</span></p>
+                  <p>{movementPrompt}</p>
+                  <p className="muted">Видимость: {Math.round(movementQuality * 100)}% · неполные попытки: {movementIncomplete} · быстрые: {movementFast}</p>
+                  <p className="muted">Камера оценивает только заметное изменение позы. Это не проверка правильности, амплитуды или безопасности упражнения.</p>
+                </section>
+              )}
               <div className="actions">
                 <button
                   type="button"
@@ -448,7 +478,7 @@ export function SessionPlayer({
                         !media.cameraOn &&
                         !manual))
                   }
-                  onClick={() => (running ? pause() : start())}
+                  onClick={() => { if (running) pause(); else start(); }}
                 >
                   {running
                     ? "Пауза"
@@ -541,7 +571,7 @@ export function SessionPlayer({
               <p>
                 {formatTime(data.elapsed_seconds)}
                 {exercise.type === "movement"
-                  ? ` · ${data.manual_reps} повторов по вашей отметке`
+                  ? ` · ${data.manual_reps} повторов по вашей отметке${movementReps ? ` · ${movementReps} по камере` : ""}`
                   : " · речевая практика"}
               </p>
               <button
