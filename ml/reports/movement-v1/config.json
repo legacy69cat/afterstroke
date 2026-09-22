@@ -1,0 +1,17 @@
+{
+  "seed": 42,
+  "max_epochs": 80,
+  "patience": 15,
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "weight_decay": 0.001,
+  "rf_estimators": 300,
+  "rf_min_samples_leaf": 2,
+  "selection": "highest validation macro-F1; never test metrics",
+  "split_policy": "cohort-stratified subject-disjoint; fixed seed; 20% validation/20% test",
+  "device": "cpu",
+  "threads": 4,
+  "augmentation": "none",
+  "preprocessing": "irds-upper-body-centered-width64-v1",
+  "architecture": "Conv1D 60→64(k7)→96(k5)→128(k3), mean+max pool, MLP 256→64→7"
+}

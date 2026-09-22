@@ -1,0 +1,17 @@
+{
+  "files_scanned": 2590,
+  "included": 1970,
+  "exclusions": {
+    "non_sample_file": 1,
+    "invalid_geometry_or_format": 1,
+    "outside_upper_limb_scope": 545,
+    "unassignable_correctness_3": 12,
+    "subject_217_partial_recording": 61
+  },
+  "rejected": [
+    {
+      "file": "SkeletonData/Simplified/101_18_0_6_1_chair.txt",
+      "reason": "Invalid shoulder geometry or missing joints"
+    }
+  ]
+}

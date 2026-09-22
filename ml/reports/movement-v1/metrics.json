@@ -1,0 +1,252 @@
+{
+  "created_at": "2026-09-22T18:43:48.707876+00:00",
+  "model_selected_before_test": "temporal_cnn",
+  "dataset": {
+    "name": "IntelliRehabDS",
+    "version": "2.0.1",
+    "license": "CC-BY-4.0",
+    "url": "https://zenodo.org/records/4610859",
+    "sha256": "a5fa88829f8538d415e0f0a24d5cdf473a006e23cba5d845ed0f0176cb6c8106"
+  },
+  "task": "seven-class segmented upper-limb repetition recognition; NOT correctness scoring",
+  "counts": {
+    "train": {
+      "samples": 1449,
+      "subjects": 19,
+      "labels": {
+        "0": 185,
+        "1": 186,
+        "2": 269,
+        "3": 243,
+        "4": 202,
+        "5": 174,
+        "6": 190
+      }
+    },
+    "validation": {
+      "samples": 240,
+      "subjects": 5,
+      "labels": {
+        "0": 26,
+        "1": 43,
+        "2": 60,
+        "3": 27,
+        "4": 25,
+        "5": 36,
+        "6": 23
+      }
+    },
+    "test": {
+      "samples": 281,
+      "subjects": 5,
+      "labels": {
+        "0": 37,
+        "1": 42,
+        "2": 40,
+        "3": 40,
+        "4": 42,
+        "5": 41,
+        "6": 39
+      }
+    }
+  },
+  "exclusions": {
+    "non_sample_file": 1,
+    "invalid_geometry_or_format": 1,
+    "outside_upper_limb_scope": 545,
+    "unassignable_correctness_3": 12,
+    "subject_217_partial_recording": 61
+  },
+  "test": {
+    "accuracy": 0.9501779359430605,
+    "macro_f1": 0.9491333593455688
+  },
+  "test_confusion_matrix": [
+    [
+      35,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      42,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      37,
+      0,
+      3,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      36,
+      0,
+      4,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      42,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      41,
+      0
+    ],
+    [
+      4,
+      0,
+      1,
+      0,
+      0,
+      0,
+      34
+    ]
+  ],
+  "test_per_class": {
+    "elbow_flexion_left": {
+      "precision": 0.8974358974358975,
+      "recall": 0.9459459459459459,
+      "f1-score": 0.9210526315789473,
+      "support": 37.0
+    },
+    "elbow_flexion_right": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 42.0
+    },
+    "shoulder_flexion_left": {
+      "precision": 0.925,
+      "recall": 0.925,
+      "f1-score": 0.925,
+      "support": 40.0
+    },
+    "shoulder_flexion_right": {
+      "precision": 1.0,
+      "recall": 0.9,
+      "f1-score": 0.9473684210526315,
+      "support": 40.0
+    },
+    "shoulder_abduction_left": {
+      "precision": 0.9333333333333333,
+      "recall": 1.0,
+      "f1-score": 0.9655172413793104,
+      "support": 42.0
+    },
+    "shoulder_abduction_right": {
+      "precision": 0.9111111111111111,
+      "recall": 1.0,
+      "f1-score": 0.9534883720930233,
+      "support": 41.0
+    },
+    "shoulder_forward_elevation": {
+      "precision": 1.0,
+      "recall": 0.8717948717948718,
+      "f1-score": 0.9315068493150684,
+      "support": 39.0
+    },
+    "accuracy": 0.9501779359430605,
+    "macro avg": {
+      "precision": 0.9524114774114775,
+      "recall": 0.9489629739629741,
+      "f1-score": 0.9491333593455688,
+      "support": 281.0
+    },
+    "weighted avg": {
+      "precision": 0.952884995589622,
+      "recall": 0.9501779359430605,
+      "f1-score": 0.9499900310589289,
+      "support": 281.0
+    }
+  },
+  "test_per_subject": [
+    {
+      "subject": 103,
+      "samples": 85,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    {
+      "subject": 210,
+      "samples": 32,
+      "accuracy": 0.625,
+      "macro_f1": 0.47893772893772896
+    },
+    {
+      "subject": 214,
+      "samples": 38,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    {
+      "subject": 216,
+      "samples": 42,
+      "accuracy": 0.9523809523809523,
+      "macro_f1": 0.9476190476190476
+    },
+    {
+      "subject": 301,
+      "samples": 84,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    }
+  ],
+  "test_subject_mean_accuracy": 0.9154761904761906,
+  "accuracy_cluster_bootstrap_95_percentile": [
+    0.8288288288288288,
+    1.0
+  ],
+  "test_majority_baseline_accuracy": 0.1423487544483986,
+  "validation": {
+    "temporal_cnn": {
+      "accuracy": 0.9125,
+      "macro_f1": 0.9294331393134578
+    },
+    "random_forest": {
+      "accuracy": 0.8916666666666667,
+      "macro_f1": 0.908061641261397
+    }
+  },
+  "best_neural_epoch": 2,
+  "epochs_run": 17,
+  "neural_parameters": 112231,
+  "elapsed_seconds": 31.893128583004,
+  "environment": {
+    "python": "3.12.14",
+    "platform": "macOS-26.5.2-arm64-arm-64bit",
+    "torch": "2.14.0",
+    "numpy": "2.5.3",
+    "sklearn": "1.9.1"
+  },
+  "limitations": [
+    "Kinect 3D, not webcam; no validated camera adapter",
+    "Segmented repetitions only; no automatic counting or segmentation",
+    "No clinical, safety, pain, compensation or correctness prediction",
+    "Small single-dataset test; not an independent external validation",
+    "Softmax/forest scores are uncalibrated; no out-of-distribution guarantee"
+  ]
+}

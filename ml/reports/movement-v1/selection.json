@@ -1,0 +1,14 @@
+{
+  "selected": "temporal_cnn",
+  "validation": {
+    "temporal_cnn": {
+      "accuracy": 0.9125,
+      "macro_f1": 0.9294331393134578
+    },
+    "random_forest": {
+      "accuracy": 0.8916666666666667,
+      "macro_f1": 0.908061641261397
+    }
+  },
+  "best_epoch": 2
+}

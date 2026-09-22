@@ -1,0 +1,29 @@
+{
+  "checkpoint_reload_matches_training_evaluation": true,
+  "subject_disjoint": true,
+  "duplicate_disjoint": true,
+  "test": {
+    "accuracy": 0.9501779359430605,
+    "macro_f1": 0.9491333593455688
+  },
+  "cohorts": {
+    "patient_cohort": {
+      "samples": 112,
+      "accuracy": 0.875,
+      "macro_f1": 0.8670018434116178
+    },
+    "control_cohort": {
+      "samples": 169,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    }
+  },
+  "fixed_threshold_policy": {
+    "threshold": 0.7,
+    "accepted": 256,
+    "inconclusive": 25,
+    "coverage": 0.9110320284697508,
+    "accepted_accuracy": 1.0,
+    "warning": "Uncalibrated and not a safety/OOD guarantee; does not replace all-sample accuracy"
+  }
+}

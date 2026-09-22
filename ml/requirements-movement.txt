@@ -1,0 +1,6 @@
+numpy>=2.0,<3
+scikit-learn>=1.5,<2
+torch>=2.6,<3
+certifi>=2024.2
+pytest>=8,<10
+ruff>=0.9,<1

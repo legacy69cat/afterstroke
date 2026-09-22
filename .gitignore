@@ -28,3 +28,5 @@ desktop/renderer-dist/
 desktop/backend-dist/
 desktop/build/
 desktop/release/
+ml/data/
+ml/runs/

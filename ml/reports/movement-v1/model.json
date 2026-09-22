@@ -1,0 +1,30 @@
+{
+  "version": "irds-upper-limb-research-v1",
+  "selected": "temporal_cnn",
+  "artifact": "temporal-cnn.pt",
+  "sha256": "e8403f85ee0847c15e577611aefd440ace7e929e77e5ce634b53ed8ba5917b54",
+  "schema": "kinect-v2-25x3-metres-v1",
+  "labels": [
+    "elbow_flexion_left",
+    "elbow_flexion_right",
+    "shoulder_flexion_left",
+    "shoulder_flexion_right",
+    "shoulder_abduction_left",
+    "shoulder_abduction_right",
+    "shoulder_forward_elevation"
+  ],
+  "labels_ru": [
+    "Сгибание левого локтя",
+    "Сгибание правого локтя",
+    "Подъём левой руки перед собой",
+    "Подъём правой руки перед собой",
+    "Отведение левой руки",
+    "Отведение правой руки",
+    "Подъём обеих рук"
+  ],
+  "preprocessing": "irds-upper-body-centered-width64-v1",
+  "experimental_abstention_threshold": 0.7,
+  "status": "research_only",
+  "webcam_ready": false,
+  "medical_feedback": false
+}

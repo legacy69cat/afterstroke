@@ -1,0 +1,6 @@
+{
+  "same_machine_same_dependencies_same_seed": true,
+  "neural_tensors_bitwise_equal": true,
+  "config_split_history_test_predictions_identical": true,
+  "note": "Not a guarantee of bitwise identity across operating systems or library versions"
+}

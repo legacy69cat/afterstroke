@@ -1,0 +1,18 @@
+{
+  "temporal-cnn.pt": {
+    "sha256": "e8403f85ee0847c15e577611aefd440ace7e929e77e5ce634b53ed8ba5917b54",
+    "bytes": 460083
+  },
+  "random-forest.npz": {
+    "sha256": "5442380088c9bf7c83cd70dc8ffecc130afb1ba33ca3fe2ed3aad3a20a3aeb2a",
+    "bytes": 1354196
+  },
+  "split-manifest.json": {
+    "sha256": "bf18a724c8eced7b60e8fa526971d77a1775fef45819cc5c58faf9232ff3b641",
+    "bytes": 668826
+  },
+  "test-predictions.json": {
+    "sha256": "a6c8fbf2168fa39b9d21371d16b64da0883473d115b1a31172a4574e3ba723e7",
+    "bytes": 96767
+  }
+}
