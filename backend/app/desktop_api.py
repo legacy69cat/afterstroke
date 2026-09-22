@@ -12,7 +12,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class AnalysisProvider(Protocol):
@@ -131,6 +131,55 @@ class SessionUpdate(BaseModel):
     notes: str = Field(default="", max_length=2000)
 
 
+class ImageLandmark(BaseModel):
+    """Normalized MediaPipe point; coordinates are pose data, never a video frame."""
+
+    model_config = ConfigDict(extra="forbid")
+    x: float = Field(ge=-1, le=2)
+    y: float = Field(ge=-1, le=2)
+    z: float = Field(ge=-3, le=3)
+    visibility: float = Field(ge=0, le=1)
+    presence: float = Field(ge=0, le=1)
+
+
+class WorldLandmark(BaseModel):
+    """Model-relative coordinates, not metric medical measurements."""
+
+    model_config = ConfigDict(extra="forbid")
+    x: float = Field(ge=-5, le=5)
+    y: float = Field(ge=-5, le=5)
+    z: float = Field(ge=-5, le=5)
+    visibility: float = Field(ge=0, le=1)
+    presence: float = Field(ge=0, le=1)
+
+
+class PoseFrame(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    timestamp_ms: int = Field(ge=0, le=60_000)
+    image_landmarks: list[ImageLandmark] = Field(min_length=33, max_length=33)
+    world_landmarks: list[WorldLandmark] = Field(min_length=33, max_length=33)
+
+
+class PoseCaptureCreate(BaseModel):
+    """A voluntarily collected technical sample, not a completed exercise session."""
+
+    model_config = ConfigDict(extra="forbid")
+    exercise_id: str = Field(max_length=80)
+    consent_to_local_keypoints: Literal[True]
+    protocol_version: Literal["pose-capture-v1"]
+    frames: list[PoseFrame] = Field(min_length=10, max_length=300)
+    notes: str = Field(default="", max_length=500)
+
+    @model_validator(mode="after")
+    def chronological_frames(self):
+        timestamps = [frame.timestamp_ms for frame in self.frames]
+        if any(right <= left for left, right in zip(timestamps, timestamps[1:], strict=False)):
+            raise ValueError("Frame timestamps must be strictly increasing")
+        if timestamps[-1] - timestamps[0] < 1_500:
+            raise ValueError("Capture must cover at least 1.5 seconds")
+        return self
+
+
 def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = None):
     if len(token) < 32:
         raise ValueError("A random per-launch desktop token is required")
@@ -156,6 +205,7 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
             CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, data TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS recordings(
                 session_id TEXT PRIMARY KEY, mime TEXT NOT NULL, audio BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS pose_captures(id TEXT PRIMARY KEY, data TEXT NOT NULL);
         """)
     db_path.chmod(0o600)
     api = FastAPI(title="RehabBridge Desktop", docs_url=None, redoc_url=None, openapi_url=None)
@@ -171,7 +221,7 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
         response.headers["Cache-Control"] = "no-store"
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; "
             "img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; "
             "font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
@@ -194,6 +244,15 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
         with connection() as db:
             items = [json.loads(row["data"]) for row in db.execute("SELECT data FROM sessions")]
         return sorted(items, key=lambda item: item["started_at"], reverse=True)
+
+    def pose_capture_summary(item):
+        return {key: value for key, value in item.items() if key != "frames"}
+
+    def read_pose_capture(db, capture_id):
+        row = db.execute("SELECT data FROM pose_captures WHERE id=?", (capture_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, "Pose capture not found")
+        return json.loads(row["data"])
 
     @api.get("/api/desktop/health")
     def health():
@@ -334,12 +393,73 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
             db.execute("DELETE FROM sessions WHERE id=?", (session_id,))
         return Response(status_code=204)
 
+    @api.get("/api/desktop/research/pose-captures")
+    def pose_captures():
+        with connection() as db:
+            captures = [
+                pose_capture_summary(json.loads(row["data"]))
+                for row in db.execute("SELECT data FROM pose_captures")
+            ]
+        return sorted(captures, key=lambda item: item["created_at"], reverse=True)
+
+    @api.post("/api/desktop/research/pose-captures", status_code=201)
+    def create_pose_capture(body: PoseCaptureCreate):
+        exercise = EXERCISE_BY_ID.get(body.exercise_id)
+        if exercise is None or exercise["type"] != "movement":
+            raise HTTPException(422, "Choose a movement exercise")
+        first, last = body.frames[0].timestamp_ms, body.frames[-1].timestamp_ms
+        visibility = [
+            point.visibility
+            for frame in body.frames
+            for point in (
+                frame.image_landmarks[11],
+                frame.image_landmarks[12],
+                frame.image_landmarks[13],
+                frame.image_landmarks[14],
+                frame.image_landmarks[15],
+                frame.image_landmarks[16],
+            )
+        ]
+        item = {
+            "id": str(uuid4()),
+            "created_at": datetime.now(UTC).isoformat(),
+            "exercise_id": exercise["id"],
+            "exercise_name": exercise["name"],
+            "protocol_version": body.protocol_version,
+            "pose_provider": "mediapipe-pose-landmarker-lite",
+            "consent_to_local_keypoints": True,
+            "notes": body.notes,
+            "frame_count": len(body.frames),
+            "duration_ms": last - first,
+            "upper_body_visibility_mean": round(sum(visibility) / len(visibility), 4),
+            "frames": [frame.model_dump() for frame in body.frames],
+        }
+        with connection() as db:
+            db.execute(
+                "INSERT INTO pose_captures VALUES(?,?)",
+                (item["id"], json.dumps(item, ensure_ascii=False)),
+            )
+        return pose_capture_summary(item)
+
+    @api.get("/api/desktop/research/pose-captures/{capture_id}")
+    def pose_capture(capture_id: str):
+        with connection() as db:
+            return read_pose_capture(db, capture_id)
+
+    @api.delete("/api/desktop/research/pose-captures/{capture_id}", status_code=204)
+    def delete_pose_capture(capture_id: str):
+        with connection() as db:
+            read_pose_capture(db, capture_id)
+            db.execute("DELETE FROM pose_captures WHERE id=?", (capture_id,))
+        return Response(status_code=204)
+
     @api.get("/api/desktop/export")
     def export():
         return {
             "schema_version": 1,
             "profile": profile(),
             "sessions": session_list(),
+            "pose_capture_count": len(pose_captures()),
             "note": "Audio is exported separately. All measurements are self-reported.",
         }
 

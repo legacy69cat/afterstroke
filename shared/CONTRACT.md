@@ -68,6 +68,9 @@ Electron main и добавляется к запросам его изолир�
 `AnalysisProvider` — точка подключения, сейчас `UnavailableAnalysis`.
 Нужны версионируемые входы keypoints/audio, provenance, качество сигнала, uncertainty,
 разметка, независимая тестовая выборка и отдельный inference worker.
-Сейчас keypoints НЕ вычисляются/сохраняются: pose/hand/face estimation также модели.
+Сейчас в обычных занятиях keypoints НЕ вычисляются/сохраняются. Отдельный opt-in
+desktop technical mode локально сохраняет MediaPipe Pose keypoints одной выбранной
+попытки; он не входит в sync contract, не содержит видео/аудио и не даёт feedback.
+Подробности: `docs/POSE_DATA_COLLECTION.md`.
 Согласие на локальную запись НЕ разрешает выгрузку или обучение. Для датасета нужны
 отдельное согласие, отбор, обезличивание и политика хранения.

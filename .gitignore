@@ -30,3 +30,5 @@ desktop/build/
 desktop/release/
 ml/data/
 ml/runs/
+frontend/desktop/public/mediapipe/
+frontend/desktop/public/models/

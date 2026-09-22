@@ -162,3 +162,52 @@ def test_no_audio_for_movement(desktop):
         headers={"Content-Type": "audio/wav", "X-Audio-Consent": "local-recording"},
     )
     assert response.status_code == 409
+
+
+def pose_frame(timestamp):
+    image = [{"x": 0.5, "y": 0.5, "z": 0, "visibility": 0.9, "presence": 0.9} for _ in range(33)]
+    world = [{"x": 0, "y": 0, "z": 0, "visibility": 0.9, "presence": 0.9} for _ in range(33)]
+    return {"timestamp_ms": timestamp, "image_landmarks": image, "world_landmarks": world}
+
+
+def pose_capture(**kwargs):
+    return {
+        "exercise_id": "arm-forward",
+        "consent_to_local_keypoints": True,
+        "protocol_version": "pose-capture-v1",
+        "frames": [pose_frame(index * 200) for index in range(10)],
+        **kwargs,
+    }
+
+
+def test_pose_capture_is_opt_in_local_data_with_export_and_delete(desktop):
+    route = "/api/desktop/research/pose-captures"
+    denied = desktop.post(route, json=pose_capture(consent_to_local_keypoints=False))
+    assert denied.status_code == 422
+    created = desktop.post(route, json=pose_capture(notes="camera on a shelf"))
+    assert created.status_code == 201
+    summary = created.json()
+    assert "frames" not in summary
+    assert summary["frame_count"] == 10
+    assert summary["pose_provider"] == "mediapipe-pose-landmarker-lite"
+    assert desktop.get(route).json() == [summary]
+    full = desktop.get(f"{route}/{summary['id']}").json()
+    assert len(full["frames"]) == 10
+    assert "video" not in full and "audio" not in full
+    assert desktop.get("/api/desktop/export").json()["pose_capture_count"] == 1
+    assert desktop.delete(f"{route}/{summary['id']}").status_code == 204
+    assert desktop.get(route).json() == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pose_capture(exercise_id="reading"),
+        pose_capture(frames=[pose_frame(index * 100) for index in range(10)]),
+        pose_capture(frames=[pose_frame(2000 - index * 100) for index in range(10)]),
+        pose_capture(frames=[pose_frame(index * 200) for index in range(301)]),
+        pose_capture(extra_video="data:video/webm"),
+    ],
+)
+def test_pose_capture_rejects_nonprotocol_or_oversized_data(desktop, payload):
+    assert desktop.post("/api/desktop/research/pose-captures", json=payload).status_code == 422

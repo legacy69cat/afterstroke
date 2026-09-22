@@ -9,12 +9,13 @@ import {
   Session,
 } from "./api";
 import { SessionPlayer } from "./session-player";
+import { PoseCaptureLab } from "./pose-capture-lab";
 import "@fontsource/noto-sans/400.css";
 import "@fontsource/noto-sans/500.css";
 import "@fontsource/noto-sans/600.css";
 import "./style.css";
 
-type Page = "today" | "exercises" | "history" | "progress" | "profile";
+type Page = "today" | "exercises" | "history" | "progress" | "profile" | "research";
 const navigation: [Page, string][] = [
   ["today", "Сегодня"],
   ["exercises", "Упражнения"],
@@ -630,7 +631,28 @@ function App() {
                     отправляется для обучения моделей.
                   </p>
                 </section>
+                <section className="data-section research-entry">
+                  <h2>Помочь улучшить распознавание движения</h2>
+                  <p>
+                    Можно добровольно собрать локальные keypoints одной попытки
+                    движения. Видео и звук не сохраняются; автоматического
+                    feedback нет.
+                  </p>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setPage("research")}
+                  >
+                    Открыть технический режим
+                  </button>
+                </section>
               </>
+            )}
+            {page === "research" && (
+              <PoseCaptureLab
+                exercises={exercises}
+                onClose={() => setPage("profile")}
+              />
             )}
           </>
         )}

@@ -37,6 +37,19 @@ export type Session = Feedback & {
   audio_consent: boolean;
   analysis: { status: "not_available"; metrics: null };
 };
+export type PoseCaptureSummary = {
+  id: string;
+  created_at: string;
+  exercise_id: string;
+  exercise_name: string;
+  protocol_version: "pose-capture-v1";
+  pose_provider: "mediapipe-pose-landmarker-lite";
+  consent_to_local_keypoints: true;
+  notes: string;
+  frame_count: number;
+  duration_ms: number;
+  upper_body_visibility_mean: number;
+};
 export function feedbackOf(session: Feedback): Feedback {
   const {
     elapsed_seconds,

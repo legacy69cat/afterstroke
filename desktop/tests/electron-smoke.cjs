@@ -11,14 +11,16 @@ const path = require('node:path');
   const options = {
     executablePath: process.env.REHAB_PACKAGED_APP || require('../node_modules/electron'),
     args: [...(process.env.REHAB_PACKAGED_APP ? [] : [path.resolve(__dirname, '..')]), '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
-    env: { ...process.env, REHAB_TEST_DATA_DIR: data },
+    env: { ...process.env, REHAB_TEST_DATA_DIR: data, REHAB_APP_NAME: 'RehabBridge E2E' },
   };
   let app;
   const errors = [];
+  const consoleErrors = [];
   try {
     app = await electron.launch(options);
     let page = await app.firstWindow();
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     await expect(page.getByRole('heading', { name: 'С чего начнём?' })).toBeVisible();
     await page.getByLabel('Как к вам обращаться?', { exact: false }).fill('Тест');
     await page.getByLabel('Рука и плечо', { exact: true }).check();
@@ -63,6 +65,7 @@ const path = require('node:path');
     app = await electron.launch(options);
     page = await app.firstWindow();
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
     await page.getByRole('button', { name: 'История', exact: true }).click();
     await expect(page.locator('.history-entry')).toHaveCount(2);
     await expect(page.locator('audio')).toHaveAttribute('src', /\/api\/desktop\/sessions\/.*\/audio/);
@@ -102,6 +105,16 @@ const path = require('node:path');
     await page.getByRole('button', { name: 'Выгрузить журнал JSON', exact: true }).click();
     await expect.poll(() => app.evaluate(({ app }) => app.testDownloadState)).toBe('completed');
     expect(JSON.parse(readFileSync(exportPath, 'utf8')).sessions).toHaveLength(3);
+    await page.getByRole('button', { name: 'Открыть технический режим', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Сбор keypoints для улучшения движения' })).toBeVisible();
+    await page.getByRole('button', { name: 'Включить камеру', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Выключить камеру', exact: true })).toBeVisible();
+    await page.getByLabel(/Я понимаю, что будут сохранены только keypoints/).check();
+    await page.getByRole('button', { name: 'Начать сбор', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Остановить сбор', exact: true })).toBeVisible();
+    await page.screenshot({ path: path.join(screenshots, 'pose-capture.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Остановить сбор', exact: true }).click();
+    await page.getByRole('button', { name: 'Назад к профилю', exact: true }).click();
     await page.getByLabel('Крупный текст', { exact: true }).check();
     await page.getByRole('button', { name: 'Сохранить настройки', exact: true }).click();
     await expect(page.locator('html')).toHaveClass('large-text');
@@ -114,6 +127,14 @@ const path = require('node:path');
     const unauthorized = await fetch(url + '/api/desktop/profile');
     expect(unauthorized.status).toBe(401);
     expect(errors).toEqual([]);
+    // MediaPipe's bundled runtime may attempt diagnostic telemetry. CSP has blocked it;
+    // no network permission is granted and only these known local-runtime messages are allowed.
+    const unexpectedConsoleErrors = consoleErrors.filter(message => !(
+      message === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.' ||
+      (message.includes('odml.pa.googleapis.com') && message.includes("connect-src 'self'")) ||
+      (message.includes('odml.pa.googleapis.com') && message.includes('Refused to connect'))
+    ));
+    expect(unexpectedConsoleErrors).toEqual([]);
     console.log('PASS: onboarding, camera preview, manual movement, microphone recording/off, feedback, restart persistence, audio playback, progress, safety draft resume, JSON export, large-text compact layout, API isolation; no renderer errors.');
   } finally { if (app) await app.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

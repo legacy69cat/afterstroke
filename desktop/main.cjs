@@ -2,10 +2,10 @@ const { app, BrowserWindow, dialog, session } = require('electron');
 const { spawn } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const path = require('node:path');
-const { sameOrigin, allowMedia } = require('./security.cjs');
+const { sameOrigin, allowLocalRequest, allowMedia } = require('./security.cjs');
 
 let child, window, stopping = false;
-app.setName('RehabBridge');
+app.setName(process.env.REHAB_APP_NAME || 'RehabBridge');
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on('second-instance', () => { window?.show(); window?.focus(); });
@@ -57,6 +57,11 @@ async function launch() {
   }
   if (!ready) throw new Error('Локальное хранилище недоступно.');
   const localSession = session.fromPartition('rehabbridge-desktop');
+  // The renderer only needs the bundled page and its loopback FastAPI service.
+  // This also blocks third-party telemetry attempted by bundled ML libraries.
+  localSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: !allowLocalRequest(details.url, origin) });
+  });
   localSession.webRequest.onBeforeSendHeaders((details, callback) => {
     if (sameOrigin(details.url, origin)) details.requestHeaders.Authorization = `Bearer ${token}`;
     callback({ requestHeaders: details.requestHeaders });

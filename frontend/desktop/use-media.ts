@@ -251,6 +251,7 @@ export function useMedia() {
   }
   return {
     attachVideo,
+    videoElement: video,
     cameraOn,
     micOn,
     busy,

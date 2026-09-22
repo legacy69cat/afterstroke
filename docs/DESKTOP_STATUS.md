@@ -17,6 +17,9 @@ Electron-приложение с собственным Python FastAPI-проц�
    без предложения продолжить. Степень боли пользователь указывает сам.
 5. История, сравнение с первой записью того же упражнения, экспорт JSON/аудио,
    удаление занятия с подтверждением.
+6. Опциональный технический режим в профиле: явный локальный сбор 33 pose keypoints
+   с камеры для одной выбранной попытки. Видео, кадры и звук не записываются; попытки
+   можно локально выгрузить или удалить.
 
 Устройства не включаются автоматически. Можно отдельно выключить камеру/микрофон.
 Tracks, AudioContext, animation frames, таймеры и blob URL освобождаются.
@@ -26,8 +29,9 @@ Tracks, AudioContext, animation frames, таймеры и blob URL освобо�
 
 ## Что намеренно НЕ реализовано
 
-- Нет обученного ИИ, pose/face/hand tracking, автоматического счёта повторов/амплитуды,
-  оценки качества упражнения, распознавания речи или оценки речевых признаков.
+- Нет обученного ИИ, автоматического счёта повторов/амплитуды, оценки качества упражнения,
+  распознавания речи или оценки речевых признаков. Локальный pose tracker существует
+  только в добровольном техническом режиме сбора координат и не даёт feedback.
 - Нет случайных/демонстрационных результатов в desktop. `analysis.metrics = null`.
 - Нет автоматического повышения нагрузки, медицинских выводов или назначений.
 - Нет видеоархива; камера показывает изображение только пользователю.
@@ -40,10 +44,10 @@ credentials необходимо отозвать у их провайдеров
 ## Проверки
 
 - Frontend lint, TypeScript — passed.
-- Frontend Vitest — 15 passed (media permission denied/success, late resolution,
-  stop tracks, silence, no fake metrics; плюс прежние component tests).
-- Electron security unit — 2 passed.
-- Backend pytest — 21 passed, включая 14 desktop tests; один dependency deprecation warning.
+- Frontend Vitest — 17 passed, включая schema/visibility helpers pose capture.
+- Electron security unit — 3 passed.
+- Backend pytest — 27 passed, включая local-only consent/export/delete pose captures;
+  один dependency deprecation warning.
 - Backend Ruff для новых файлов — passed.
 - Vite production renderer и сохранённый Next.js production build — passed.
 - `npm ci` в новой копии afterstroke — passed; npm audit: 0 vulnerabilities
@@ -74,7 +78,8 @@ credentials необходимо отозвать у их провайдеров
 
 1. Ручной hardware QA и сборка Windows.
 2. Согласование shared schemas с мобильным разработчиком; HTTPS sync API отдельно.
-3. Разметка/датасеты только с отдельным согласием, не из локальных записей автоматически.
+3. Разметка/датасеты только с отдельным согласием, не из локальных записей автоматически;
+   см. `docs/POSE_DATA_COLLECTION.md`.
 4. Подключение ML через AnalysisProvider, отдельный inference worker, quality gating,
    техническая валидация и только затем обратная связь по выполнению.
 
