@@ -19,7 +19,8 @@ Electron-приложение с собственным Python FastAPI-проц�
    удаление занятия с подтверждением.
 6. Опциональный технический режим в профиле: явный локальный сбор 33 pose keypoints
    с камеры для одной выбранной попытки. Видео, кадры и звук не записываются; попытки
-   можно локально выгрузить или удалить.
+   можно локально выгрузить или удалить. Человек может отдельно разметить число повторов,
+   положение, сторону, ракурс и пригодность примера для исследования.
 
 Устройства не включаются автоматически. Можно отдельно выключить камеру/микрофон.
 Tracks, AudioContext, animation frames, таймеры и blob URL освобождаются.
@@ -46,7 +47,7 @@ credentials необходимо отозвать у их провайдеров
 - Frontend lint, TypeScript — passed.
 - Frontend Vitest — 17 passed, включая schema/visibility helpers pose capture.
 - Electron security unit — 3 passed.
-- Backend pytest — 27 passed, включая local-only consent/export/delete pose captures;
+- Backend pytest — 28 passed, включая local-only consent/export/delete и ручную разметку pose captures;
   один dependency deprecation warning.
 - Backend Ruff для новых файлов — passed.
 - Vite production renderer и сохранённый Next.js production build — passed.

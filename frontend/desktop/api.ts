@@ -49,6 +49,15 @@ export type PoseCaptureSummary = {
   frame_count: number;
   duration_ms: number;
   upper_body_visibility_mean: number;
+  annotation: PoseCaptureAnnotation;
+};
+export type PoseCaptureAnnotation = {
+  manual_rep_count: number | null;
+  body_position: "seated" | "standing" | "not_recorded";
+  camera_view: "front" | "left" | "right" | "not_recorded";
+  movement_side: "left" | "right" | "both" | "not_recorded";
+  dataset_status: "unreviewed" | "usable" | "exclude";
+  review_notes: string;
 };
 export function feedbackOf(session: Feedback): Feedback {
   const {

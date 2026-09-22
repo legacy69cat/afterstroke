@@ -737,6 +737,91 @@ input[type="radio"] {
 .saved-capture button {
   margin-top: 0;
 }
+.capture-context {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 24px 0 0;
+  padding: 18px 0 0;
+}
+.capture-context legend {
+  font-weight: 600;
+  padding: 0;
+}
+.capture-context > label,
+.annotation-panel > label {
+  display: block;
+  margin-top: 14px;
+}
+.capture-context input,
+.annotation-panel input,
+.annotation-panel select,
+.annotation-panel textarea {
+  margin-top: 6px;
+  width: 100%;
+}
+.capture-context-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+}
+.capture-context-grid label {
+  color: var(--secondary);
+  font-size: 0.86rem;
+}
+.capture-context-grid select {
+  margin-top: 5px;
+  width: 100%;
+}
+.capture-library {
+  border-top: 1px solid var(--line);
+  margin-top: 36px;
+  padding-top: 28px;
+}
+.capture-library-grid {
+  display: grid;
+  gap: 26px;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(300px, 1.15fr);
+}
+.capture-list {
+  border-top: 1px solid var(--line);
+}
+.capture-row {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 64px;
+  padding: 12px 4px;
+  text-align: left;
+  width: 100%;
+}
+.capture-row:hover,
+.capture-row.selected {
+  background: var(--soft);
+}
+.capture-row small {
+  color: var(--secondary);
+}
+.annotation-panel {
+  border-left: 2px solid var(--accent);
+  padding-left: 20px;
+}
+.annotation-panel h4 {
+  font-size: 1rem;
+  margin: 0;
+}
+.annotation-panel .actions {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.annotation-panel .actions button {
+  width: auto;
+}
 .large-text {
   font-size: 20px;
 }
@@ -758,6 +843,9 @@ input[type="radio"] {
     display: none;
   }
   .pose-lab-grid {
+    grid-template-columns: 1fr;
+  }
+  .capture-library-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -845,6 +933,14 @@ input[type="radio"] {
   }
   .capture-metrics {
     gap: 8px;
+  }
+  .capture-context-grid {
+    grid-template-columns: 1fr;
+  }
+  .annotation-panel {
+    border-left: 0;
+    border-top: 2px solid var(--accent);
+    padding: 18px 0 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

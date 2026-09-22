@@ -190,6 +190,7 @@ def test_pose_capture_is_opt_in_local_data_with_export_and_delete(desktop):
     assert "frames" not in summary
     assert summary["frame_count"] == 10
     assert summary["pose_provider"] == "mediapipe-pose-landmarker-lite"
+    assert summary["annotation"]["dataset_status"] == "unreviewed"
     assert desktop.get(route).json() == [summary]
     full = desktop.get(f"{route}/{summary['id']}").json()
     assert len(full["frames"]) == 10
@@ -197,6 +198,30 @@ def test_pose_capture_is_opt_in_local_data_with_export_and_delete(desktop):
     assert desktop.get("/api/desktop/export").json()["pose_capture_count"] == 1
     assert desktop.delete(f"{route}/{summary['id']}").status_code == 204
     assert desktop.get(route).json() == []
+
+
+def test_pose_capture_manual_annotation_is_explicit_and_editable(desktop):
+    route = "/api/desktop/research/pose-captures"
+    capture = desktop.post(route, json=pose_capture()).json()
+    annotation = {
+        "manual_rep_count": 4,
+        "body_position": "seated",
+        "camera_view": "front",
+        "movement_side": "left",
+        "dataset_status": "usable",
+        "review_notes": "counted manually",
+    }
+    updated = desktop.put(f"{route}/{capture['id']}/annotation", json=annotation)
+    assert updated.status_code == 200
+    assert updated.json()["annotation"] == annotation
+    assert desktop.get(f"{route}/{capture['id']}").json()["annotation"] == annotation
+    assert (
+        desktop.put(
+            f"{route}/{capture['id']}/annotation",
+            json={**annotation, "manual_rep_count": -1},
+        ).status_code
+        == 422
+    )
 
 
 @pytest.mark.parametrize(

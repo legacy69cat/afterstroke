@@ -160,6 +160,18 @@ class PoseFrame(BaseModel):
     world_landmarks: list[WorldLandmark] = Field(min_length=33, max_length=33)
 
 
+class PoseCaptureAnnotation(BaseModel):
+    """Manual technical context. It is not a judgement of the user's movement."""
+
+    model_config = ConfigDict(extra="forbid")
+    manual_rep_count: int | None = Field(default=None, ge=0, le=1000)
+    body_position: Literal["seated", "standing", "not_recorded"] = "not_recorded"
+    camera_view: Literal["front", "left", "right", "not_recorded"] = "not_recorded"
+    movement_side: Literal["left", "right", "both", "not_recorded"] = "not_recorded"
+    dataset_status: Literal["unreviewed", "usable", "exclude"] = "unreviewed"
+    review_notes: str = Field(default="", max_length=500)
+
+
 class PoseCaptureCreate(BaseModel):
     """A voluntarily collected technical sample, not a completed exercise session."""
 
@@ -169,6 +181,7 @@ class PoseCaptureCreate(BaseModel):
     protocol_version: Literal["pose-capture-v1"]
     frames: list[PoseFrame] = Field(min_length=10, max_length=300)
     notes: str = Field(default="", max_length=500)
+    annotation: PoseCaptureAnnotation = Field(default_factory=PoseCaptureAnnotation)
 
     @model_validator(mode="after")
     def chronological_frames(self):
@@ -246,7 +259,9 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
         return sorted(items, key=lambda item: item["started_at"], reverse=True)
 
     def pose_capture_summary(item):
-        return {key: value for key, value in item.items() if key != "frames"}
+        summary = {key: value for key, value in item.items() if key != "frames"}
+        summary["annotation"] = item.get("annotation", PoseCaptureAnnotation().model_dump())
+        return summary
 
     def read_pose_capture(db, capture_id):
         row = db.execute("SELECT data FROM pose_captures WHERE id=?", (capture_id,)).fetchone()
@@ -429,6 +444,7 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
             "pose_provider": "mediapipe-pose-landmarker-lite",
             "consent_to_local_keypoints": True,
             "notes": body.notes,
+            "annotation": body.annotation.model_dump(),
             "frame_count": len(body.frames),
             "duration_ms": last - first,
             "upper_body_visibility_mean": round(sum(visibility) / len(visibility), 4),
@@ -445,6 +461,17 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
     def pose_capture(capture_id: str):
         with connection() as db:
             return read_pose_capture(db, capture_id)
+
+    @api.put("/api/desktop/research/pose-captures/{capture_id}/annotation")
+    def update_pose_capture_annotation(capture_id: str, body: PoseCaptureAnnotation):
+        with connection() as db:
+            item = read_pose_capture(db, capture_id)
+            item["annotation"] = body.model_dump()
+            db.execute(
+                "UPDATE pose_captures SET data=? WHERE id=?",
+                (json.dumps(item, ensure_ascii=False), capture_id),
+            )
+        return pose_capture_summary(item)
 
     @api.delete("/api/desktop/research/pose-captures/{capture_id}", status_code=204)
     def delete_pose_capture(capture_id: str):

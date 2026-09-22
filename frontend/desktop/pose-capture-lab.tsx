@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, downloadBlob, Exercise, PoseCaptureSummary } from "./api";
+import { useEffect, useState } from "react";
+import { api, downloadBlob, Exercise, PoseCaptureAnnotation, PoseCaptureSummary } from "./api";
 import { useMedia } from "./use-media";
 import { usePoseCapture } from "./pose-capture";
 
@@ -17,6 +17,17 @@ export function PoseCaptureLab({
   const [capturing, setCapturing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<PoseCaptureSummary | null>(null);
+  const [captures, setCaptures] = useState<PoseCaptureSummary[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [annotation, setAnnotation] = useState<PoseCaptureAnnotation>({
+    manual_rep_count: null,
+    body_position: "not_recorded",
+    camera_view: "not_recorded",
+    movement_side: "not_recorded",
+    dataset_status: "unreviewed",
+    review_notes: "",
+  });
+  const [annotationSaving, setAnnotationSaving] = useState(false);
   const [message, setMessage] = useState("");
   const { attachVideo, videoElement, ...media } = useMedia();
   const {
@@ -30,6 +41,22 @@ export function PoseCaptureLab({
     stop: stopPose,
     reset: resetPose,
   } = usePoseCapture(videoElement);
+
+  useEffect(() => {
+    let current = true;
+    void api<PoseCaptureSummary[]>("/research/pose-captures")
+      .then((list) => { if (current) setCaptures(list); })
+      .catch((caught) => {
+        if (current) setMessage(caught instanceof Error ? caught.message : "Не удалось открыть локальные записи.");
+      });
+    return () => { current = false; };
+  }, []);
+
+  function selectCapture(capture: PoseCaptureSummary) {
+    setSelectedId(capture.id);
+    setAnnotation(capture.annotation);
+    setMessage("");
+  }
 
   async function startCapture() {
     setMessage("");
@@ -59,8 +86,11 @@ export function PoseCaptureLab({
         protocol_version: "pose-capture-v1",
         frames,
         notes,
+        annotation,
       });
       setSaved(item);
+      setSelectedId(item.id);
+      setCaptures((value) => [item, ...value]);
       resetPose();
       setNotes("");
       setMessage("Keypoints сохранены только на этом компьютере. Видео не сохранялось.");
@@ -71,13 +101,42 @@ export function PoseCaptureLab({
     }
   }
 
-  async function exportCapture() {
-    if (!saved) return;
+  async function exportCapture(capture: PoseCaptureSummary) {
+    if (!window.confirm("Выгрузить технические coordinates? В файле нет видео или звука, но keypoints могут описывать особенности движения.")) return;
     try {
-      const result = await api(`/research/pose-captures/${saved.id}`);
-      downloadBlob(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }), `rehabbridge-pose-${saved.id}.json`);
+      const result = await api(`/research/pose-captures/${capture.id}`);
+      downloadBlob(new Blob([JSON.stringify(result, null, 2)], { type: "application/json" }), `rehabbridge-pose-${capture.id}.json`);
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : "Не удалось выгрузить keypoints.");
+    }
+  }
+
+  async function saveAnnotation() {
+    if (!selectedId) return;
+    setAnnotationSaving(true);
+    setMessage("");
+    try {
+      const updated = await api<PoseCaptureSummary>(`/research/pose-captures/${selectedId}/annotation`, "PUT", annotation);
+      setCaptures((value) => value.map((capture) => capture.id === updated.id ? updated : capture));
+      setSaved((value) => value?.id === updated.id ? updated : value);
+      setMessage("Ручная техническая разметка сохранена локально.");
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : "Не удалось сохранить разметку.");
+    } finally {
+      setAnnotationSaving(false);
+    }
+  }
+
+  async function deleteCapture(capture: PoseCaptureSummary) {
+    if (!window.confirm("Удалить эту локальную запись keypoints? Это действие нельзя отменить.")) return;
+    try {
+      await api<void>(`/research/pose-captures/${capture.id}`, "DELETE");
+      setCaptures((value) => value.filter((item) => item.id !== capture.id));
+      if (selectedId === capture.id) setSelectedId("");
+      if (saved?.id === capture.id) setSaved(null);
+      setMessage("Локальная запись удалена.");
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : "Не удалось удалить запись.");
     }
   }
 
@@ -125,6 +184,28 @@ export function PoseCaptureLab({
           <select id="capture-exercise" value={exerciseId} disabled={capturing || saving} onChange={(event) => setExerciseId(event.target.value)}>
             {movement.map((exercise) => <option value={exercise.id} key={exercise.id}>{exercise.name}</option>)}
           </select>
+          <fieldset className="capture-context" disabled={capturing || saving}>
+            <legend>Контекст записи <span className="muted">для будущей технической проверки</span></legend>
+            <label htmlFor="manual-reps">Повторы, посчитанные вручную <span className="muted">необязательно</span></label>
+            <input id="manual-reps" type="number" min="0" max="1000" value={annotation.manual_rep_count ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, manual_rep_count: event.target.value === "" ? null : Number(event.target.value) }))} />
+            <div className="capture-context-grid">
+              <label>Положение
+                <select value={annotation.body_position} onChange={(event) => setAnnotation((value) => ({ ...value, body_position: event.target.value as PoseCaptureAnnotation["body_position"] }))}>
+                  <option value="not_recorded">Не указано</option><option value="seated">Сидя</option><option value="standing">Стоя</option>
+                </select>
+              </label>
+              <label>Ракурс камеры
+                <select value={annotation.camera_view} onChange={(event) => setAnnotation((value) => ({ ...value, camera_view: event.target.value as PoseCaptureAnnotation["camera_view"] }))}>
+                  <option value="not_recorded">Не указан</option><option value="front">Спереди</option><option value="left">Слева</option><option value="right">Справа</option>
+                </select>
+              </label>
+              <label>Рабочая сторона
+                <select value={annotation.movement_side} onChange={(event) => setAnnotation((value) => ({ ...value, movement_side: event.target.value as PoseCaptureAnnotation["movement_side"] }))}>
+                  <option value="not_recorded">Не указана</option><option value="left">Левая</option><option value="right">Правая</option><option value="both">Обе</option>
+                </select>
+              </label>
+            </div>
+          </fieldset>
           <label className="check">
             <input type="checkbox" checked={consent} disabled={capturing || saving} onChange={(event) => setConsent(event.target.checked)} />
             Я понимаю, что будут сохранены только keypoints выбранной попытки на этом компьютере. Видео и звук не сохраняются.
@@ -153,9 +234,32 @@ export function PoseCaptureLab({
             {saving ? "Сохраняем keypoints…" : "Сохранить keypoints локально"}
           </button>
           {message && <p className="notice" role="status">{message}</p>}
-          {saved && <div className="saved-capture"><p>Последняя запись: {saved.frame_count} кадров · {Math.round(saved.duration_ms / 1000)} с.</p><button type="button" className="secondary" onClick={() => void exportCapture()}>Выгрузить JSON</button></div>}
+          {saved && <div className="saved-capture"><p>Последняя запись: {saved.frame_count} кадров · {Math.round(saved.duration_ms / 1000)} с.</p><button type="button" className="secondary" onClick={() => void exportCapture(saved)}>Выгрузить JSON</button></div>}
         </div>
       </div>
+      <section className="capture-library" aria-labelledby="capture-library-title">
+        <div className="section-heading"><h3 id="capture-library-title">Локальные технические записи</h3><span>{captures.length} шт.</span></div>
+        {!captures.length ? <p className="muted">Сохранённых keypoints пока нет.</p> : <div className="capture-library-grid">
+          <div className="capture-list" role="list">
+            {captures.map((capture) => <div role="listitem" key={capture.id}><button type="button" className={capture.id === selectedId ? "capture-row selected" : "capture-row"} onClick={() => selectCapture(capture)}>
+              <span>{capture.exercise_name}</span><small>{capture.frame_count} кадров · {capture.annotation.dataset_status === "usable" ? "готово" : capture.annotation.dataset_status === "exclude" ? "исключено" : "не проверено"}</small>
+            </button></div>)}
+          </div>
+          {selectedId && <div className="annotation-panel">
+            <h4>Ручная разметка</h4>
+            <p className="muted">Эти поля заполняются человеком и не являются выводом приложения.</p>
+            <label htmlFor="annotation-reps">Повторы вручную</label>
+            <input id="annotation-reps" type="number" min="0" max="1000" value={annotation.manual_rep_count ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, manual_rep_count: event.target.value === "" ? null : Number(event.target.value) }))} />
+            <label htmlFor="sample-status">Статус примера</label>
+            <select id="sample-status" value={annotation.dataset_status} onChange={(event) => setAnnotation((value) => ({ ...value, dataset_status: event.target.value as PoseCaptureAnnotation["dataset_status"] }))}>
+              <option value="unreviewed">Не проверено</option><option value="usable">Можно использовать в исследовании</option><option value="exclude">Не использовать</option>
+            </select>
+            <label htmlFor="review-notes">Заметка проверяющего <span className="muted">необязательно</span></label>
+            <textarea id="review-notes" maxLength={500} value={annotation.review_notes} onChange={(event) => setAnnotation((value) => ({ ...value, review_notes: event.target.value }))} />
+            <div className="actions"><button type="button" disabled={annotationSaving} onClick={() => void saveAnnotation()}>{annotationSaving ? "Сохраняем…" : "Сохранить разметку"}</button><button type="button" className="secondary" onClick={() => { const capture = captures.find((item) => item.id === selectedId); if (capture) void exportCapture(capture); }}>Выгрузить JSON</button><button type="button" className="danger" onClick={() => { const capture = captures.find((item) => item.id === selectedId); if (capture) void deleteCapture(capture); }}>Удалить</button></div>
+          </div>}
+        </div>}
+      </section>
     </section>
   );
 }
