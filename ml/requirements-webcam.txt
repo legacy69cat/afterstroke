@@ -1,0 +1,13 @@
+# Isolated dependencies for research-only RGB webcam experiments.
+# Desktop does not install or load these packages.
+# MediaPipe 0.10.21's macOS wheel requires NumPy 1.x. The webcam pipeline is
+# intentionally isolated from the existing Kinect research environment.
+numpy>=1.26,<2
+torch>=2.6,<3
+scikit-learn>=1.5,<2
+# 0.10.35 aborts in headless macOS during Metal helper initialization, even
+# with a CPU delegate. Pin the earlier task-runtime line and smoke-test it.
+mediapipe==0.10.21
+opencv-python-headless>=4.10,<5
+pytest>=8,<10
+ruff>=0.9,<1
