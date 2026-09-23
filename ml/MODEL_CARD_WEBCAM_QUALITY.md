@@ -66,3 +66,8 @@ is far too small and unstable to support any product decision; the apparent
 1.0 result is **not** evidence of usefulness. The run is kept locally under
 ignored `ml/runs/` with coefficients and a full split manifest. It is not
 loaded by Electron, FastAPI, or the rule-based movement guide.
+
+Before a pose model can be considered for any technical experiment, compare the
+existing local repetition counter against manually annotated, consented desktop
+captures using `ml.webcam_quality.validate_captures`. The resulting count error
+is only a technical validation signal, not a clinical validation.
