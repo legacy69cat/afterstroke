@@ -1,13 +1,47 @@
 import io
+import json
 import wave
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.desktop_api import create_desktop_app
+from app.desktop_api import create_desktop_app, technical_count_capture
 
 TOKEN = "test-desktop-token-" + "x" * 40
 HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+
+
+@pytest.mark.parametrize(
+    "example",
+    json.loads((Path(__file__).resolve().parents[2] / "fixtures/movement-cycles.json").read_text()),
+    ids=lambda example: example["name"],
+)
+def test_counter_matches_shared_cycle_contract(example):
+    frames = []
+    for index, phase in enumerate(example["phases"]):
+        item = pose_frame(index * 700)
+        item["image_landmarks"][11]["y"] = 0.5
+        item["image_landmarks"][15]["y"] = {
+            "rest": 0.5, "middle": 0.4, "active": 0.3, "unknown": 0.5,
+        }[phase]
+        if phase == "unknown":
+            for point in item["image_landmarks"]:
+                point["visibility"] = 0
+        frames.append(item)
+    result = technical_count_capture({
+        "exercise_id": "arm-forward",
+        "consent_to_local_keypoints": True,
+        "annotation": {"dataset_status": "usable", "manual_rep_count": example["reps"]},
+        "frames": frames,
+    })
+    assert result == {
+        "manual_reps": example["reps"],
+        "technical_reps": example["reps"],
+        "incomplete_attempts": example["incomplete"],
+        "fast_reps": example["fast"],
+        "absolute_error": 0,
+    }
 
 
 @pytest.fixture

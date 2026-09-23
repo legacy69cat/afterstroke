@@ -1,0 +1,9 @@
+[
+  {"name":"smooth return through middle","phases":["rest","middle","active","middle","rest"],"reps":1,"incomplete":0,"fast":0},
+  {"name":"starts with raised arm","phases":["active","middle","rest"],"reps":0,"incomplete":0,"fast":0},
+  {"name":"tracking lost during cycle","phases":["rest","active","unknown","rest"],"reps":0,"incomplete":0,"fast":0},
+  {"name":"new cycle after tracking loss","phases":["rest","active","unknown","rest","middle","active","middle","rest"],"reps":1,"incomplete":0,"fast":0},
+  {"name":"incomplete attempt","phases":["rest","middle","rest"],"reps":0,"incomplete":1,"fast":0},
+  {"name":"two smooth cycles","phases":["rest","middle","active","middle","rest","middle","active","middle","rest"],"reps":2,"incomplete":0,"fast":0},
+  {"name":"endpoint jitter","phases":["rest","active","middle","active","middle","rest"],"reps":1,"incomplete":0,"fast":0}
+]

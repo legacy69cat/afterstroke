@@ -66,12 +66,15 @@ def technical_count(exercise: str, frames: list[dict]) -> dict[str, int]:
         observed = phase(exercise, _points(frame))
         timestamp = int(frame["timestamp_ms"])
         if observed == "unknown":
+            current, active_at, saw_middle = "unknown", 0, False
             continue
         if current == "unknown":
-            current, saw_middle = observed, observed == "middle"
+            if observed == "rest":
+                current = "rest"
             continue
         if observed == "middle":
-            current, saw_middle = observed, True
+            if current != "active":
+                current, saw_middle = observed, True
         elif observed == "active" and current != "active":
             current, active_at, saw_middle = observed, timestamp, False
         elif observed == "rest" and current == "active":

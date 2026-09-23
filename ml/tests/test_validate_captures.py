@@ -1,8 +1,33 @@
+import json
+from pathlib import Path
+
+import pytest
+
 from ml.webcam_quality.validate_captures import (
     summary,
     technical_count,
     validate_capture,
 )
+
+
+@pytest.mark.parametrize(
+    "example",
+    json.loads((Path(__file__).resolve().parents[2] / "fixtures/movement-cycles.json").read_text()),
+    ids=lambda example: example["name"],
+)
+def test_shared_cycle_contract(example):
+    frames = []
+    for index, phase in enumerate(example["phases"]):
+        item = frame(index * 700, {"rest": 0.5, "middle": 0.4, "active": 0.3, "unknown": 0.5}[phase])
+        if phase == "unknown":
+            for point in item["image_landmarks"]:
+                point["visibility"] = 0
+        frames.append(item)
+    assert technical_count("arm-forward", frames) == {
+        "technical_reps": example["reps"],
+        "incomplete_attempts": example["incomplete"],
+        "fast_reps": example["fast"],
+    }
 
 
 def frame(timestamp, wrist_y):

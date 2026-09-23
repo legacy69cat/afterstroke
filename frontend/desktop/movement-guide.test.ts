@@ -1,11 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { movementPhase, nextGuideState } from "./movement-guide";
 import type { PosePoint } from "./pose-capture";
+import cycles from "../../fixtures/movement-cycles.json";
 
 const initial = { phase: "unknown" as const, activeAt: 0, sawMiddle: false, reps: 0, incomplete: 0, fast: 0 };
 const points = (): PosePoint[] => Array.from({ length: 33 }, () => ({ x: .5, y: .5, z: 0, visibility: .9, presence: .9 }));
 
 describe("rule-based movement guide", () => {
+  it.each(cycles)("$name", (example) => {
+    let state: Parameters<typeof nextGuideState>[0] = initial;
+    example.phases.forEach((phase, index) => {
+      state = nextGuideState(state, phase as Parameters<typeof nextGuideState>[1], index * 700);
+    });
+    expect(state).toMatchObject({ reps: example.reps, incomplete: example.incomplete, fast: example.fast });
+  });
+
+  it("does not interpret coincident elbow points as a raised arm", () => {
+    expect(movementPhase("elbow", points()).phase).toBe("unknown");
+  });
   it("counts a complete lift only after the arm returns", () => {
     const resting = nextGuideState(initial, "rest", 0);
     const lifted = nextGuideState(resting, "active", 1000);

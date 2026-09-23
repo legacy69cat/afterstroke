@@ -151,11 +151,14 @@ def technical_count_capture(capture: dict) -> dict[str, int] | None:
         current = _technical_phase(exercise_id, frame.get("image_landmarks", []))
         timestamp = frame.get("timestamp_ms", 0)
         if current == "unknown":
+            phase, active_at, saw_middle = "unknown", 0, False
             continue
         if phase == "unknown":
-            phase, saw_middle = current, current == "middle"
+            if current == "rest":
+                phase = "rest"
         elif current == "middle":
-            phase, saw_middle = current, True
+            if phase != "active":
+                phase, saw_middle = current, True
         elif current == "active" and phase != "active":
             phase, active_at, saw_middle = current, timestamp, False
         elif current == "rest" and phase == "active":

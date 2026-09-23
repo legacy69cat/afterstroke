@@ -50,8 +50,17 @@ export function SessionPlayer({
     start: startMovementGuide,
     stop: stopMovementGuide,
     snapshot: movementSnapshot,
-  } = useMovementGuide(videoElement, exercise.id);
+  } = useMovementGuide(videoElement, exercise.id, initial.technical_reps ?? 0);
+  const technicalStarted = useRef(initial.technical_reps !== null && initial.technical_reps !== undefined);
   const finishing = useRef(false);
+  useEffect(() => {
+    if (exercise.type !== "movement" || !technicalStarted.current) return;
+    current.current = { ...current.current, technical_reps: movementReps };
+    setData(current.current);
+  }, [exercise.type, movementReps]);
+  useEffect(() => {
+    if (!media.cameraOn) stopMovementGuide();
+  }, [media.cameraOn, stopMovementGuide]);
 
   const persist = useCallback(
     (value: Feedback) => {
@@ -121,7 +130,10 @@ export function SessionPlayer({
     clock.current = null;
     setRunning(false);
     media.stopRecording();
-    if (exercise.type === "movement") stopMovementGuide();
+    if (exercise.type === "movement") {
+      stopMovementGuide();
+      if (technicalStarted.current) patch({ technical_reps: movementSnapshot().reps });
+    }
     window.speechSynthesis?.cancel();
   }
   function speak() {
@@ -133,7 +145,14 @@ export function SessionPlayer({
     window.speechSynthesis.speak(speech);
   }
   function start() {
-    if (exercise.type === "movement" && media.cameraOn) void startMovementGuide();
+    if (exercise.type === "movement" && media.cameraOn) {
+      void startMovementGuide().then((started) => {
+        if (started) {
+          technicalStarted.current = true;
+          patch({ technical_reps: movementSnapshot().reps });
+        }
+      });
+    }
     clock.current = { start: performance.now(), elapsed: data.elapsed_seconds };
     setRunning(true);
     if (profile.voice) speak();
@@ -187,7 +206,7 @@ export function SessionPlayer({
     setSaving(true);
     setError("");
     try {
-      const technical = exercise.type === "movement" && media.cameraOn ? movementSnapshot().reps : null;
+      const technical = exercise.type === "movement" && technicalStarted.current ? movementSnapshot().reps : null;
       const finalValue = { ...current.current, technical_reps: technical };
       current.current = finalValue;
       setData(finalValue);
@@ -418,7 +437,7 @@ export function SessionPlayer({
                 <button
                   type="button"
                   className="secondary"
-                  disabled={data.step === 2}
+                  disabled={data.step >= exercise.steps.length - 1}
                   onClick={() => patch({ step: data.step + 1 })}
                 >
                   Дальше

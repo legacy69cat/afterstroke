@@ -12,7 +12,7 @@ function angle(a: PosePoint, b: PosePoint, c: PosePoint) {
   const first = [a.x - b.x, a.y - b.y];
   const second = [c.x - b.x, c.y - b.y];
   const denominator = Math.hypot(...first) * Math.hypot(...second);
-  if (!denominator) return 0;
+  if (!denominator) return Number.NaN;
   return Math.acos(Math.max(-1, Math.min(1, (first[0] * second[0] + first[1] * second[1]) / denominator))) * 180 / Math.PI;
 }
 
@@ -32,6 +32,7 @@ export function movementPhase(exercise: GuideExercise, points: PosePoint[]): { p
   const [shoulder, elbow, wrist] = arm.map((index) => points[index]);
   if (exercise === "elbow") {
     const value = angle(shoulder, elbow, wrist);
+    if (!Number.isFinite(value)) return { phase: "unknown", quality: 0 };
     return { phase: value <= 110 ? "active" : value >= 150 ? "rest" : "middle", quality: Math.min(upperQuality, quality) };
   }
   // A webcam can observe lift height, but cannot reliably distinguish forward from side lift.
@@ -44,10 +45,12 @@ export function nextGuideState(
   phase: Phase,
   timestamp: number,
 ) {
-  if (phase === "unknown") return before;
-  if (before.phase === "unknown") return { ...before, phase, sawMiddle: phase === "middle" };
-  if (phase === "middle") return { ...before, phase, sawMiddle: true };
-  if (phase === "active" && before.phase !== "active") return { ...before, phase, activeAt: timestamp };
+  // Arm a new cycle only from rest. Losing tracking discards the unfinished cycle.
+  if (phase === "unknown") return { ...before, phase, activeAt: 0, sawMiddle: false };
+  if (before.phase === "unknown") return phase === "rest" ? { ...before, phase } : before;
+  // Keep the reached endpoint latched while the arm travels back through the middle.
+  if (phase === "middle") return before.phase === "active" ? before : { ...before, phase, sawMiddle: true };
+  if (phase === "active" && before.phase !== "active") return { ...before, phase, activeAt: timestamp, sawMiddle: false };
   if (phase === "rest" && before.phase === "active") {
     const duration = timestamp - before.activeAt;
     return { phase, activeAt: 0, sawMiddle: false, reps: before.reps + 1, incomplete: before.incomplete, fast: duration < 650 ? before.fast + 1 : before.fast };
@@ -58,16 +61,17 @@ export function nextGuideState(
   return { ...before, phase, sawMiddle: false };
 }
 
-export function useMovementGuide(videoRef: RefObject<HTMLVideoElement | null>, exerciseId: string) {
+export function useMovementGuide(videoRef: RefObject<HTMLVideoElement | null>, exerciseId: string, initialReps = 0) {
   const pose = useRef<PoseLandmarker | null>(null);
   const request = useRef(0);
   const active = useRef(false);
+  const generation = useRef(0);
   const lastFrameAt = useRef(0);
-  const guide = useRef({ phase: "unknown" as Phase, activeAt: 0, sawMiddle: false, reps: 0, incomplete: 0, fast: 0 });
+  const guide = useRef({ phase: "unknown" as Phase, activeAt: 0, sawMiddle: false, reps: initialReps, incomplete: 0, fast: 0 });
   const canvas = useRef<HTMLCanvasElement>(null);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "tracking" | "error">("idle");
   const [error, setError] = useState("");
-  const [reps, setReps] = useState(0);
+  const [reps, setReps] = useState(initialReps);
   const [incomplete, setIncomplete] = useState(0);
   const [fast, setFast] = useState(0);
   const [quality, setQuality] = useState(0);
@@ -78,12 +82,15 @@ export function useMovementGuide(videoRef: RefObject<HTMLVideoElement | null>, e
     if (context && canvas.current) context.clearRect(0, 0, canvas.current.width, canvas.current.height);
   }, []);
   const stop = useCallback(() => {
+    generation.current += 1;
     active.current = false;
+    guide.current = nextGuideState(guide.current, "unknown", 0);
     cancelAnimationFrame(request.current);
     clear();
     setState((value) => value === "error" ? value : "ready");
   }, [clear]);
   const dispose = useCallback(() => {
+    generation.current += 1;
     active.current = false;
     cancelAnimationFrame(request.current);
     pose.current?.close();
@@ -109,25 +116,31 @@ export function useMovementGuide(videoRef: RefObject<HTMLVideoElement | null>, e
     }
   }, [videoRef]);
 
-  const initialize = useCallback(async () => {
+  const initialize = useCallback(async (attempt: number) => {
     if (pose.current) return true;
     setState("loading"); setError("");
     try {
       const vision = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
-      pose.current = await PoseLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: "/models/pose_landmarker_lite.task" }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      if (attempt !== generation.current) return false;
+      const detector = await PoseLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: "/models/pose_landmarker_lite.task" }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5 });
+      if (attempt !== generation.current) { detector.close(); return false; }
+      pose.current = detector;
       setState("ready"); return true;
     } catch (caught) {
+      if (attempt !== generation.current) return false;
       pose.current?.close(); pose.current = null; setState("error"); setError("Не удалось открыть локальный датчик движения. Можно продолжить с ручным счётом."); console.error("Local movement guide initialization failed", caught); return false;
     }
   }, []);
 
   const start = useCallback(async () => {
+    if (active.current) return true;
+    const attempt = ++generation.current;
     const video = videoRef.current;
     if (!video || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
     if (!(["arm-forward", "arm-side", "elbow"] as string[]).includes(exerciseId)) return false;
-    if (!(await initialize())) return false;
-    guide.current = { phase: "unknown", activeAt: 0, sawMiddle: false, reps: 0, incomplete: 0, fast: 0 };
-    setReps(0); setIncomplete(0); setFast(0); setQuality(0); setPrompt("Расположите плечи, локти и кисть в кадре.");
+    if (!(await initialize(attempt)) || attempt !== generation.current) return false;
+    guide.current = nextGuideState(guide.current, "unknown", 0);
+    setQuality(0); setPrompt("Расположите плечи, локти и кисть в кадре.");
     active.current = true; lastFrameAt.current = 0; setState("tracking");
     const loop = (timestamp: number) => {
       if (!active.current || !pose.current) return;
@@ -138,15 +151,16 @@ export function useMovementGuide(videoRef: RefObject<HTMLVideoElement | null>, e
           const points = result.landmarks[0]?.map(posePoint);
           if (points?.length === 33) {
             const observation = movementPhase(exerciseId as GuideExercise, points);
+            guide.current = nextGuideState(guide.current, observation.phase, timestamp);
             setQuality(observation.quality);
             draw(points);
             if (observation.phase === "unknown") setPrompt("В кадре должны быть плечи, локти и кисть.");
             else {
-              const next = nextGuideState(guide.current, observation.phase, timestamp);
+              const next = guide.current;
               guide.current = next; setReps(next.reps); setIncomplete(next.incomplete); setFast(next.fast);
               setPrompt(observation.phase === "active" ? "Плавно верните руку в исходное положение." : observation.phase === "rest" ? "Начинайте следующий повтор, когда будете готовы." : "Двигайтесь в комфортном диапазоне.");
             }
-          } else { setQuality(0); setPrompt("Поза не видна. Проверьте положение камеры."); clear(); }
+          } else { guide.current = nextGuideState(guide.current, "unknown", timestamp); setQuality(0); setPrompt("Поза не видна. Проверьте положение камеры."); clear(); }
         } catch (caught) { active.current = false; setState("error"); setError("Технический счёт остановлен. Камера остаётся доступна как зеркало."); console.error("Local movement guide frame failed", caught); return; }
       }
       request.current = requestAnimationFrame(loop);
