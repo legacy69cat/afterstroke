@@ -35,7 +35,7 @@ technique, pain, safety, or rehabilitation outcome.
 ml/.venv/bin/python -m pip install -r ml/requirements-webcam.txt
 ml/.venv/bin/python -m ml.webcam_quality.source --download
 ml/.venv/bin/python -m ml.webcam_quality.extract --manifest ml/data/mendeley-upper-limb-rgb-2026/source-manifest.json --videos ml/data/mendeley-upper-limb-rgb-2026/videos --output ml/data/mendeley-upper-limb-rgb-2026/poses.npz
-ml/.venv/bin/python -m ml.webcam_quality.train --input ml/data/mendeley-upper-limb-rgb-2026/poses.npz --output ml/runs/webcam-quality-v1
+ml/.venv/bin/python -m ml.webcam_quality.train --input ml/data/mendeley-upper-limb-rgb-2026/poses.npz --exercise 2 --output ml/runs/webcam-quality-elbow-v1
 ```
 
 The manifest follows the source's `Exercise / Complete|Incomplete / Train|Test`

@@ -40,6 +40,13 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--patience", type=int, default=12)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument(
+        "--exercise",
+        type=int,
+        choices=(1, 2, 3, 4),
+        required=True,
+        help="Train only one source exercise; never merge different movement labels",
+    )
     args = parser.parse_args()
     if args.output.exists() or not 1 <= args.epochs <= 200:
         parser.error("Choose a new output directory and 1..200 epochs")
@@ -49,7 +56,29 @@ def main() -> None:
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(4)
     x, y, samples, audit = load_extracted(args.input)
+    selected = np.asarray(
+        [
+            index
+            for index, sample in enumerate(samples)
+            if sample["exercise"] == args.exercise
+        ]
+    )
+    if not len(selected):
+        raise ValueError(f"No extracted samples for source exercise {args.exercise}")
+    x, y = x[selected], y[selected]
+    samples = [samples[index] for index in selected]
     subjects = np.asarray([row["subject"] for row in samples])
+    labels_by_subject = {}
+    for subject, label in zip(subjects, y, strict=True):
+        labels_by_subject.setdefault(int(subject), set()).add(int(label))
+    eligible = sorted(
+        subject for subject, labels in labels_by_subject.items() if labels == {0, 1}
+    )
+    eligible_mask = np.isin(subjects, eligible)
+    x, y, subjects = x[eligible_mask], y[eligible_mask], subjects[eligible_mask]
+    samples = [
+        sample for sample, use in zip(samples, eligible_mask, strict=True) if use
+    ]
     splits = subject_split(subjects.tolist(), args.seed)
     indices = {
         name: np.flatnonzero(np.isin(subjects, members))
@@ -67,6 +96,7 @@ def main() -> None:
     (args.output / "split-manifest.json").write_text(
         json.dumps(
             {
+                "source_exercise": args.exercise,
                 "subjects": splits,
                 "samples": {
                     name: [samples[i] for i in ids] for name, ids in indices.items()
@@ -126,6 +156,7 @@ def main() -> None:
     (args.output / "metrics.json").write_text(
         json.dumps(
             {
+                "source_exercise": args.exercise,
                 "validation_selection": "highest macro-F1; test untouched",
                 "test": test_scores,
                 "warning": "Research-only labels from healthy volunteers; not exercise correctness, ROM, safety, or a clinical result.",
