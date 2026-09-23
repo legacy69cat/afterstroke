@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RehabBridge — демонстрация собственной модели</title>
+  <link rel="stylesheet" href="/demo.css"><script defer src="/demo.js"></script>
+</head>
+<body>
+  <header><strong>RehabBridge</strong><span>Исследовательская модель · локальное демо</span></header>
+  <main>
+    <h1>Как модель распознаёт упражнение</h1>
+    <p class="intro">Собственная Temporal CNN, обученная с нуля. Выберите запись из отложенного набора и запустите предсказание на этом компьютере.</p>
+    <p class="scope">Вход — запись 3D-скелета Kinect. Это отдельная демонстрация модели; анализ обычной веб-камеры этой моделью пока не реализован.</p>
+    <p id="error" role="alert" hidden></p>
+    <p id="loading" role="status">Загружаем проверенные результаты…</p>
+    <section id="workspace" hidden>
+      <div class="controls">
+        <label>Упражнение<select id="exercise"><option value="all">Все упражнения</option></select></label>
+        <label>Примеры<select id="filter"><option value="all">Все тестовые записи</option><option value="errors">Ошибки верхнего класса</option><option value="abstain">Модель воздержалась</option></select></label>
+        <label class="sample-select">Тестовая запись<select id="sample"></select></label>
+      </div>
+      <div class="experiment">
+        <section class="viewer" aria-labelledby="record-title">
+          <h2 id="record-title">Запись движения</h2>
+          <canvas id="pose" width="800" height="560" role="img" aria-label="Воспроизведение скелетных координат выбранной записи Kinect"></canvas>
+          <div class="playback"><button id="play" type="button">Воспроизвести</button><label>Кадр<input id="frame" type="range" min="0" max="63" value="0"></label><output id="frame-number">1 / 64</output></div>
+          <p class="muted">Проекция X–Y, 64 нормализованных кадра. Скорость воспроизведения условная; это не видео и не измерение темпа.</p>
+          <p id="truth"></p>
+        </section>
+        <section class="result" aria-labelledby="result-title">
+          <h2 id="result-title">Предсказание модели</h2>
+          <button id="predict" class="primary" type="button">Запустить модель</button>
+          <p id="prediction" role="status">Выберите запись, затем запустите предсказание.</p>
+          <p id="timing" class="muted"></p>
+          <ol id="scores" aria-label="Оценки классов"></ol>
+          <p class="muted">Softmax-оценки показывают распределение между 7 классами. Они не являются калиброванной уверенностью или оценкой правильности движения.</p>
+        </section>
+      </div>
+      <section class="evidence">
+        <h2>Проверка на людях, которых не было в обучении</h2>
+        <dl id="metrics"></dl>
+        <p id="verification"></p>
+        <p>В списке доступны все тестовые записи, включая ошибки и отказ от ответа. Исходная метка показывается для сравнения и не передаётся нейросети.</p>
+        <details><summary>Архитектура, данные и ограничения</summary>
+          <p>Три временных свёрточных слоя, объединение среднего и максимального признаков, классификатор на 7 упражнений. Вход: 10 суставов, координаты и их разности, 64 временных шага.</p>
+          <p>Данные: IntelliRehabDS 2.0.1, Miron et al., CC BY 4.0. 1 970 записей, 29 участников. Обучение: 19 человек; validation: 5; test: 5. Веса проверяются по SHA-256 при запуске.</p>
+          <p>Распознаётся тип заранее выделенного повторения. Качество выполнения, боль, безопасность и восстановление модель не оценивает. Внешняя валидация и перенос на веб-камеру ещё предстоят. У одного тестового участника точность составила 62,5%.</p>
+          <p><a href="https://zenodo.org/records/4610859">Источник данных и лицензия</a> · <a href="https://doi.org/10.3390/data6050046">Статья о наборе данных</a></p>
+          <code id="checksum"></code>
+        </details>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

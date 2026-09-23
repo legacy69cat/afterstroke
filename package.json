@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "scripts": {
+    "demo:ml": "node scripts/start-ml-demo.cjs",
     "setup:js": "npm --prefix frontend ci && npm --prefix frontend run prepare:pose-assets && npm --prefix desktop ci",
     "start": "npm --prefix desktop start",
     "build": "npm --prefix frontend run build:desktop",
