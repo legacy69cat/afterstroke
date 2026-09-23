@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from ml.webcam_quality.data import FRAMES, preprocess, subject_split
+from ml.webcam_quality.local_captures import capture_to_sample
 from ml.webcam_quality.source import annotate_labels, parse_status_mapping
 
 
@@ -43,3 +44,33 @@ def test_labels_require_exact_explicit_mapping():
         manifest, parse_status_mapping(["00=complete", "01=incomplete"])
     )
     assert [row["label"] for row in mapped["files"]] == [1, 0]
+
+
+def test_local_capture_requires_explicit_consent_review_and_human_label():
+    frames = []
+    for index, item in enumerate(pose(12)):
+        frames.append(
+            {
+                "timestamp_ms": index * 200,
+                "image_landmarks": [
+                    {"x": float(x), "y": float(y), "z": float(z), "visibility": float(v)}
+                    for x, y, z, v in item
+                ],
+            }
+        )
+    result, label, metadata = capture_to_sample(
+        {
+            "id": "explicit-local-sample",
+            "exercise_id": "arm-forward",
+            "consent_to_local_keypoints": True,
+            "annotation": {
+                "dataset_status": "usable",
+                "participant_code": 42,
+                "cycle_label": "complete_cycle",
+            },
+            "frames": frames,
+        }
+    )
+    assert result.shape == (12, 33, 4)
+    assert label == 1
+    assert metadata["subject"] == 42

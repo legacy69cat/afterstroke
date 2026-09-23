@@ -54,6 +54,8 @@ export type PoseCaptureSummary = {
 };
 export type PoseCaptureAnnotation = {
   manual_rep_count: number | null;
+  participant_code: number | null;
+  cycle_label: "complete_cycle" | "partial_attempt" | "not_recorded";
   body_position: "seated" | "standing" | "not_recorded";
   camera_view: "front" | "left" | "right" | "not_recorded";
   movement_side: "left" | "right" | "both" | "not_recorded";

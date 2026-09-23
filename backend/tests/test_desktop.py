@@ -221,8 +221,16 @@ def test_pose_capture_manual_annotation_is_explicit_and_editable(desktop):
     }
     updated = desktop.put(f"{route}/{capture['id']}/annotation", json=annotation)
     assert updated.status_code == 200
-    assert updated.json()["annotation"] == annotation
-    assert desktop.get(f"{route}/{capture['id']}").json()["annotation"] == annotation
+    assert updated.json()["annotation"] == {
+        **annotation,
+        "participant_code": None,
+        "cycle_label": "not_recorded",
+    }
+    assert desktop.get(f"{route}/{capture['id']}").json()["annotation"] == {
+        **annotation,
+        "participant_code": None,
+        "cycle_label": "not_recorded",
+    }
     assert (
         desktop.put(
             f"{route}/{capture['id']}/annotation",

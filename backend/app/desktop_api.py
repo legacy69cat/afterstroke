@@ -239,6 +239,10 @@ class PoseCaptureAnnotation(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     manual_rep_count: int | None = Field(default=None, ge=0, le=1000)
+    participant_code: int | None = Field(default=None, ge=1, le=1_000_000)
+    cycle_label: Literal["complete_cycle", "partial_attempt", "not_recorded"] = (
+        "not_recorded"
+    )
     body_position: Literal["seated", "standing", "not_recorded"] = "not_recorded"
     camera_view: Literal["front", "left", "right", "not_recorded"] = "not_recorded"
     movement_side: Literal["left", "right", "both", "not_recorded"] = "not_recorded"

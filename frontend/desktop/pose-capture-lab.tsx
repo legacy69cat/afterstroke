@@ -28,6 +28,8 @@ export function PoseCaptureLab({
   const [selectedId, setSelectedId] = useState("");
   const [annotation, setAnnotation] = useState<PoseCaptureAnnotation>({
     manual_rep_count: null,
+    participant_code: null,
+    cycle_label: "not_recorded",
     body_position: "not_recorded",
     camera_view: "not_recorded",
     movement_side: "not_recorded",
@@ -211,6 +213,12 @@ export function PoseCaptureLab({
           </select>
           <fieldset className="capture-context" disabled={capturing || saving}>
             <legend>Контекст записи <span className="muted">для будущей технической проверки</span></legend>
+            <label htmlFor="participant-code">Код участника <span className="muted">только число, не имя</span></label>
+            <input id="participant-code" type="number" min="1" max="1000000" value={annotation.participant_code ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, participant_code: event.target.value === "" ? null : Number(event.target.value) }))} />
+            <label htmlFor="cycle-label">Ручная метка попытки <span className="muted">не является оценкой здоровья</span></label>
+            <select id="cycle-label" value={annotation.cycle_label} onChange={(event) => setAnnotation((value) => ({ ...value, cycle_label: event.target.value as PoseCaptureAnnotation["cycle_label"] }))}>
+              <option value="not_recorded">Не указана</option><option value="complete_cycle">Завершённый цикл</option><option value="partial_attempt">Неполная попытка</option>
+            </select>
             <label htmlFor="manual-reps">Повторы, посчитанные вручную <span className="muted">необязательно</span></label>
             <input id="manual-reps" type="number" min="0" max="1000" value={annotation.manual_rep_count ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, manual_rep_count: event.target.value === "" ? null : Number(event.target.value) }))} />
             <div className="capture-context-grid">
@@ -293,6 +301,12 @@ export function PoseCaptureLab({
             <p className="muted">Эти поля заполняются человеком и не являются выводом приложения.</p>
             <label htmlFor="annotation-reps">Повторы вручную</label>
             <input id="annotation-reps" type="number" min="0" max="1000" value={annotation.manual_rep_count ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, manual_rep_count: event.target.value === "" ? null : Number(event.target.value) }))} />
+            <label htmlFor="annotation-participant-code">Код участника <span className="muted">только число, не имя</span></label>
+            <input id="annotation-participant-code" type="number" min="1" max="1000000" value={annotation.participant_code ?? ""} onChange={(event) => setAnnotation((value) => ({ ...value, participant_code: event.target.value === "" ? null : Number(event.target.value) }))} />
+            <label htmlFor="annotation-cycle-label">Ручная метка попытки</label>
+            <select id="annotation-cycle-label" value={annotation.cycle_label} onChange={(event) => setAnnotation((value) => ({ ...value, cycle_label: event.target.value as PoseCaptureAnnotation["cycle_label"] }))}>
+              <option value="not_recorded">Не указана</option><option value="complete_cycle">Завершённый цикл</option><option value="partial_attempt">Неполная попытка</option>
+            </select>
             <label htmlFor="sample-status">Статус примера</label>
             <select id="sample-status" value={annotation.dataset_status} onChange={(event) => setAnnotation((value) => ({ ...value, dataset_status: event.target.value as PoseCaptureAnnotation["dataset_status"] }))}>
               <option value="unreviewed">Не проверено</option><option value="usable">Можно использовать в исследовании</option><option value="exclude">Не использовать</option>
