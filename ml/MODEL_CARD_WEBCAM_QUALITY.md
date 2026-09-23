@@ -55,3 +55,14 @@ ml/.venv/bin/python -m ml.webcam_quality.rgb_baseline \
   --videos ml/data/mendeley-upper-limb-rgb-2026/videos \
   --output ml/runs/webcam-rgb-motion-v1
 ```
+
+### First compact smoke run — rejected for product use
+
+`webcam-rgb-motion-smoke-v1` was trained locally on 48 deterministic examples
+(one available video for each `person × source exercise × source label`). The
+hold-out split is by person, but each source exercise has only 2 test videos.
+Test macro-F1 was 0.333 for exercises 1, 3 and 4, and 1.0 for exercise 2. This
+is far too small and unstable to support any product decision; the apparent
+1.0 result is **not** evidence of usefulness. The run is kept locally under
+ignored `ml/runs/` with coefficients and a full split manifest. It is not
+loaded by Electron, FastAPI, or the rule-based movement guide.

@@ -99,6 +99,11 @@ def main() -> None:
         default=None,
         help="Extract at most this many missing descriptors then stop cleanly",
     )
+    parser.add_argument(
+        "--compact-subject-sample",
+        action="store_true",
+        help="Use one deterministic video per person/exercise/label for a fast smoke run",
+    )
     args = parser.parse_args()
     if args.output.exists():
         parser.error("Output already exists; never overwrite a research run")
@@ -111,6 +116,26 @@ def main() -> None:
         raise ValueError("Refusing to train from an incomplete source manifest")
     random.seed(args.seed)
     np.random.seed(args.seed)
+    source_records = manifest["files"]
+    if args.compact_subject_sample:
+        selected: dict[tuple[int, int, int], dict] = {}
+        for record in sorted(
+            source_records,
+            key=lambda item: (
+                item["subject"],
+                item["exercise"],
+                item["label"],
+                item["filename"],
+            ),
+        ):
+            selected.setdefault(
+                (record["subject"], record["exercise"], record["label"]), record
+            )
+        source_records = list(selected.values())
+        if len(source_records) < 40:
+            raise ValueError(
+                f"Expected at least 40 compact source records, received {len(source_records)}"
+            )
     records, features, excluded = [], [], []
     cache = args.feature_cache
     if cache:
@@ -124,7 +149,7 @@ def main() -> None:
 
     pending = [
         record
-        for record in manifest["files"]
+        for record in source_records
         if not cache or not cache_path(cache, record).is_file()
     ]
     if args.max_new_features is not None:
@@ -141,7 +166,7 @@ def main() -> None:
         if error:
             excluded.append({"file": record["filename"], "reason": error})
     if cache:
-        for record in manifest["files"]:
+        for record in source_records:
             path = cache_path(cache, record)
             if path.is_file():
                 records.append(record)
@@ -155,34 +180,41 @@ def main() -> None:
             if not error:
                 records.append(record)
                 features.append(feature)
-    if len(records) != len(manifest["files"]):
+    if len(records) != len(source_records):
         print(
             json.dumps(
                 {
                     "status": "features_incomplete",
                     "cached": len(records),
-                    "total": len(manifest["files"]),
+                    "total": len(source_records),
                 },
                 ensure_ascii=False,
             )
         )
         return
     x, y = np.stack(features), np.asarray([row["label"] for row in records])
-    subjects = np.asarray([row["subject"] for row in records])
-    splits = subject_split(subjects.tolist(), args.seed)
-    indices = {
-        name: np.flatnonzero(np.isin(subjects, people))
-        for name, people in splits.items()
-    }
-    for name, ids in indices.items():
-        if set(y[ids]) != {0, 1}:
-            raise ValueError(f"{name} is missing a label; do not report a model result")
     args.output.mkdir(parents=True)
-    results, saved_models = {}, {}
+    results, saved_models, splits_by_exercise = {}, {}, {}
     for exercise in sorted({record["exercise"] for record in records}):
+        exercise_ids = np.array(
+            [
+                index
+                for index, record in enumerate(records)
+                if record["exercise"] == exercise
+            ]
+        )
+        labels_by_subject = {}
+        for index in exercise_ids:
+            labels_by_subject.setdefault(records[index]["subject"], set()).add(y[index])
+        eligible_subjects = sorted(
+            subject for subject, labels in labels_by_subject.items() if labels == {0, 1}
+        )
+        split = subject_split(eligible_subjects, args.seed)
         masks = {
-            name: ids[np.asarray([records[i]["exercise"] == exercise for i in ids])]
-            for name, ids in indices.items()
+            name: exercise_ids[
+                np.isin([records[index]["subject"] for index in exercise_ids], people)
+            ]
+            for name, people in split.items()
         }
         if any(len(ids) == 0 or set(y[ids]) != {0, 1} for ids in masks.values()):
             raise ValueError(
@@ -205,6 +237,7 @@ def main() -> None:
             "test": score(y[masks["test"]], test_prediction),
             "test_samples": len(masks["test"]),
         }
+        splits_by_exercise[str(exercise)] = split
         saved_models[f"exercise_{exercise}_coef"] = model.coef_.astype(np.float32)
         saved_models[f"exercise_{exercise}_intercept"] = model.intercept_.astype(
             np.float32
@@ -215,8 +248,8 @@ def main() -> None:
     report = {
         "model": "per-source-exercise logistic regression over coarse RGB temporal motion descriptors",
         "split": {
-            "policy": "fixed subject-disjoint",
-            "subjects": splits,
+            "policy": "fixed per-source-exercise subject-disjoint",
+            "subjects_by_exercise": splits_by_exercise,
             "seed": args.seed,
         },
         "included": len(records),
