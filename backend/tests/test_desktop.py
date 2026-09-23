@@ -232,6 +232,38 @@ def test_pose_capture_manual_annotation_is_explicit_and_editable(desktop):
     )
 
 
+def test_pose_capture_validation_is_local_and_excludes_raw_keypoints(desktop):
+    route = "/api/desktop/research/pose-captures"
+    frames = [
+        pose_frame(timestamp)
+        for timestamp in (0, 700, 1500, 2200, 3000, 3800, 4600, 5400, 6200, 7000)
+    ]
+    for frame, wrist_y in zip(
+        frames, (0.5, 0.3, 0.5, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5), strict=True
+    ):
+        frame["image_landmarks"][11]["y"] = 0.5
+        frame["image_landmarks"][15]["y"] = wrist_y
+    created = desktop.post(route, json=pose_capture(frames=frames)).json()
+    desktop.put(
+        f"{route}/{created['id']}/annotation",
+        json={
+            "manual_rep_count": 2,
+            "body_position": "seated",
+            "camera_view": "front",
+            "movement_side": "left",
+            "dataset_status": "usable",
+            "review_notes": "manual count",
+        },
+    )
+    report = desktop.get(route + "/validation")
+    assert report.status_code == 200
+    body = report.json()
+    assert body["captures"] == 1
+    assert body["records"][0]["technical_reps"] == 2
+    assert "frames" not in body["records"][0]
+    assert body["by_exercise"]["arm-forward"]["exact_match_rate"] == 1
+
+
 @pytest.mark.parametrize(
     "payload",
     [

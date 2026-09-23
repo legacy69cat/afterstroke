@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import math
 import sqlite3
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -101,6 +102,78 @@ EXERCISES = [
     },
 ]
 EXERCISE_BY_ID = {item["id"]: item for item in EXERCISES}
+
+
+def _technical_phase(exercise_id: str, landmarks: list[dict]) -> str:
+    """Mirror the renderer's conservative local counter; not a quality metric."""
+    if len(landmarks) != 33:
+        return "unknown"
+    upper = (11, 12, 13, 14, 15, 16)
+    upper_quality = sum(landmarks[index]["visibility"] for index in upper) / len(upper)
+    arms = ((11, 13, 15), (12, 14, 16))
+    arm = max(
+        arms,
+        key=lambda indices: sum(landmarks[index]["visibility"] for index in indices),
+    )
+    arm_quality = sum(landmarks[index]["visibility"] for index in arm) / len(arm)
+    if upper_quality < 0.45 or arm_quality < 0.45:
+        return "unknown"
+    shoulder, elbow, wrist = (landmarks[index] for index in arm)
+    if exercise_id == "elbow":
+        first = (shoulder["x"] - elbow["x"], shoulder["y"] - elbow["y"])
+        second = (wrist["x"] - elbow["x"], wrist["y"] - elbow["y"])
+        denominator = math.hypot(*first) * math.hypot(*second)
+        if not denominator:
+            return "unknown"
+        cosine = max(-1, min(1, (first[0] * second[0] + first[1] * second[1]) / denominator))
+        angle = math.degrees(math.acos(cosine))
+        return "active" if angle <= 110 else "rest" if angle >= 150 else "middle"
+    lift = shoulder["y"] - wrist["y"]
+    return "active" if lift >= 0.14 else "rest" if lift <= 0.04 else "middle"
+
+
+def technical_count_capture(capture: dict) -> dict[str, int] | None:
+    """Return an auditable transition count only for supported local samples."""
+    exercise_id = capture.get("exercise_id")
+    if exercise_id not in {"arm-forward", "arm-side", "elbow"}:
+        return None
+    annotation = capture.get("annotation") or {}
+    manual = annotation.get("manual_rep_count")
+    if (
+        capture.get("consent_to_local_keypoints") is not True
+        or annotation.get("dataset_status") != "usable"
+        or not isinstance(manual, int)
+    ):
+        return None
+    phase, active_at, saw_middle = "unknown", 0, False
+    repetitions = incomplete = fast = 0
+    for frame in capture.get("frames", []):
+        current = _technical_phase(exercise_id, frame.get("image_landmarks", []))
+        timestamp = frame.get("timestamp_ms", 0)
+        if current == "unknown":
+            continue
+        if phase == "unknown":
+            phase, saw_middle = current, current == "middle"
+        elif current == "middle":
+            phase, saw_middle = current, True
+        elif current == "active" and phase != "active":
+            phase, active_at, saw_middle = current, timestamp, False
+        elif current == "rest" and phase == "active":
+            repetitions += 1
+            fast += int(timestamp - active_at < 650)
+            phase, active_at, saw_middle = "rest", 0, False
+        elif current == "rest" and phase == "middle" and saw_middle:
+            incomplete += 1
+            phase, saw_middle = "rest", False
+        else:
+            phase, saw_middle = current, False
+    return {
+        "manual_reps": manual,
+        "technical_reps": repetitions,
+        "incomplete_attempts": incomplete,
+        "fast_reps": fast,
+        "absolute_error": abs(repetitions - manual),
+    }
 
 
 class Profile(BaseModel):
@@ -458,6 +531,48 @@ def create_desktop_app(data_dir: Path, token: str, renderer_dir: Path | None = N
                 (item["id"], json.dumps(item, ensure_ascii=False)),
             )
         return pose_capture_summary(item)
+
+    @api.get("/api/desktop/research/pose-captures/validation")
+    def validate_pose_captures():
+        """Local aggregate comparison; deliberately never returns raw landmarks."""
+        with connection() as db:
+            captures = [
+                json.loads(row["data"])
+                for row in db.execute("SELECT data FROM pose_captures")
+            ]
+        rows = []
+        by_exercise: dict[str, list[dict]] = {}
+        for capture in captures:
+            result = technical_count_capture(capture)
+            if result is None:
+                continue
+            row = {
+                "capture_id": capture["id"],
+                "exercise_id": capture["exercise_id"],
+                **result,
+            }
+            rows.append(row)
+            by_exercise.setdefault(capture["exercise_id"], []).append(row)
+        summary = {
+            exercise_id: {
+                "captures": len(items),
+                "mean_absolute_error": round(
+                    sum(item["absolute_error"] for item in items) / len(items), 3
+                ),
+                "exact_match_rate": round(
+                    sum(item["absolute_error"] == 0 for item in items) / len(items),
+                    3,
+                ),
+            }
+            for exercise_id, items in by_exercise.items()
+        }
+        return {
+            "schema": "rehabbridge-technical-repetition-validation-v1",
+            "captures": len(rows),
+            "by_exercise": summary,
+            "records": rows,
+            "warning": "Техническая проверка счёта. Она не оценивает правильность, амплитуду, безопасность или состояние человека.",
+        }
 
     @api.get("/api/desktop/research/pose-captures/{capture_id}")
     def pose_capture(capture_id: str):

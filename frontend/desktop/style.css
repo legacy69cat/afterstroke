@@ -812,6 +812,42 @@ input[type="radio"] {
   margin-top: 36px;
   padding-top: 28px;
 }
+.capture-library .section-heading {
+  align-items: center;
+}
+.validation-trigger {
+  margin: 0;
+  width: auto;
+}
+.validation-report {
+  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 14px;
+  margin: 20px 0 24px;
+  padding: 18px 0;
+}
+.validation-report h4,
+.validation-report p {
+  margin: 0;
+}
+.validation-report p + p {
+  margin-top: 6px;
+}
+.validation-summary {
+  display: grid;
+  gap: 8px;
+}
+.validation-summary > div {
+  align-items: baseline;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+.validation-summary span {
+  color: var(--secondary);
+  font-size: 0.9rem;
+}
 .capture-library-grid {
   display: grid;
   gap: 26px;
@@ -855,6 +891,18 @@ input[type="radio"] {
 }
 .annotation-panel .actions button {
   width: auto;
+}
+@media (max-width: 640px) {
+  .capture-library .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .validation-summary > div {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 3px;
+  }
 }
 .large-text {
   font-size: 20px;

@@ -60,6 +60,26 @@ export type PoseCaptureAnnotation = {
   dataset_status: "unreviewed" | "usable" | "exclude";
   review_notes: string;
 };
+export type PoseValidationRecord = {
+  capture_id: string;
+  exercise_id: "arm-forward" | "arm-side" | "elbow";
+  manual_reps: number;
+  technical_reps: number;
+  incomplete_attempts: number;
+  fast_reps: number;
+  absolute_error: number;
+};
+export type PoseValidationReport = {
+  schema: "rehabbridge-technical-repetition-validation-v1";
+  captures: number;
+  by_exercise: Record<string, {
+    captures: number;
+    mean_absolute_error: number;
+    exact_match_rate: number;
+  }>;
+  records: PoseValidationRecord[];
+  warning: string;
+};
 export function feedbackOf(session: Feedback): Feedback {
   const {
     elapsed_seconds,

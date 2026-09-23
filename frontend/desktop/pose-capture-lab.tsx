@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { api, downloadBlob, Exercise, PoseCaptureAnnotation, PoseCaptureSummary } from "./api";
+import {
+  api,
+  downloadBlob,
+  Exercise,
+  PoseCaptureAnnotation,
+  PoseCaptureSummary,
+  PoseValidationReport,
+} from "./api";
 import { useMedia } from "./use-media";
 import { usePoseCapture } from "./pose-capture";
 
@@ -28,6 +35,8 @@ export function PoseCaptureLab({
     review_notes: "",
   });
   const [annotationSaving, setAnnotationSaving] = useState(false);
+  const [validation, setValidation] = useState<PoseValidationReport | null>(null);
+  const [validating, setValidating] = useState(false);
   const [message, setMessage] = useState("");
   const { attachVideo, videoElement, ...media } = useMedia();
   const {
@@ -140,6 +149,22 @@ export function PoseCaptureLab({
     }
   }
 
+  async function runValidation() {
+    setValidating(true);
+    setMessage("");
+    try {
+      const report = await api<PoseValidationReport>("/research/pose-captures/validation");
+      setValidation(report);
+      if (!report.captures) {
+        setMessage("Для проверки отметьте пример как пригодный для исследования и укажите ручной счёт повторов.");
+      }
+    } catch (caught) {
+      setMessage(caught instanceof Error ? caught.message : "Не удалось выполнить локальную техническую проверку.");
+    } finally {
+      setValidating(false);
+    }
+  }
+
   return (
     <section className="pose-lab" aria-labelledby="pose-capture-title">
       <div className="row-between">
@@ -238,7 +263,25 @@ export function PoseCaptureLab({
         </div>
       </div>
       <section className="capture-library" aria-labelledby="capture-library-title">
-        <div className="section-heading"><h3 id="capture-library-title">Локальные технические записи</h3><span>{captures.length} шт.</span></div>
+        <div className="section-heading">
+          <div><h3 id="capture-library-title">Локальные технические записи</h3><span>{captures.length} шт.</span></div>
+          <button type="button" className="secondary validation-trigger" disabled={validating} onClick={() => void runValidation()}>
+            {validating ? "Проверяем…" : "Проверить технический счёт"}
+          </button>
+        </div>
+        {validation && <section className="validation-report" aria-live="polite" aria-labelledby="validation-title">
+          <div>
+            <h4 id="validation-title">Локальная проверка счёта</h4>
+            <p>{validation.captures ? `Проверено записей: ${validation.captures}.` : "Подходящих размеченных записей пока нет."}</p>
+          </div>
+          {!!validation.captures && <div className="validation-summary" role="list" aria-label="Сводка технической проверки">
+            {Object.entries(validation.by_exercise).map(([exercise, result]) => {
+              const name = movement.find((item) => item.id === exercise)?.name ?? exercise;
+              return <div key={exercise} role="listitem"><strong>{name}</strong><span>{result.captures} записей · средняя ошибка {result.mean_absolute_error} · совпадение {Math.round(result.exact_match_rate * 100)}%</span></div>;
+            })}
+          </div>}
+          <p className="muted">{validation.warning}</p>
+        </section>}
         {!captures.length ? <p className="muted">Сохранённых keypoints пока нет.</p> : <div className="capture-library-grid">
           <div className="capture-list" role="list">
             {captures.map((capture) => <div role="listitem" key={capture.id}><button type="button" className={capture.id === selectedId ? "capture-row selected" : "capture-row"} onClick={() => selectCapture(capture)}>
