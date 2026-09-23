@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RehabBridge — распознавание с камеры</title>
+  <link rel="stylesheet" href="/demo.css"><script type="module" src="/webcam.js"></script>
+</head>
+<body>
+  <header><strong>RehabBridge</strong><a href="/">Проверка на датасете</a></header>
+  <main>
+    <h1>Какое движение вы выполнили?</h1>
+    <p>Экспериментальная версия собственной модели для веб-камеры. Выполните один комфортный повтор и посмотрите, какой тип движения предложит модель.</p>
+    <p class="scope">Модель обучена на Kinect с общей схемой суставов. Точность на веб-камере ещё не измерена. Результат может быть неверным и не оценивает правильность упражнения.</p>
+    <p id="error" role="alert" hidden></p>
+    <div class="experiment">
+      <section>
+        <video id="camera" autoplay muted playsinline aria-label="Изображение с веб-камеры"></video>
+        <div class="controls">
+          <button id="enable" type="button">Включить камеру</button>
+          <button id="disable" type="button" disabled>Выключить камеру</button>
+        </div>
+        <p id="camera-status" role="status">Камера выключена.</p>
+        <p class="muted">Видео и звук не записываются. Координаты одного повтора передаются только локальному Python-процессу для расчёта и не сохраняются.</p>
+      </section>
+      <section class="result">
+        <h2>Один повтор</h2>
+        <ol>
+          <li>Поставьте камеру перед собой. Плечи, локти, кисти и таз должны быть видны.</li>
+          <li>Начните в исходном положении. Нажмите «Записать движение» — будет 3 секунды на подготовку.</li>
+          <li>Один раз согните локоть, поднимите руку перед собой или отведите её в сторону. Плавно вернитесь.</li>
+          <li>Нажмите «Распознать». Остановитесь при боли.</li>
+        </ol>
+        <div class="controls">
+          <button class="primary" id="record" type="button" disabled>Записать движение</button>
+          <button id="recognize" type="button" disabled>Распознать</button>
+          <button id="cancel" type="button" disabled>Остановить и очистить</button>
+        </div>
+        <p id="capture-status" role="status">Сначала включите камеру.</p>
+        <p id="prediction" role="status"></p>
+        <ol id="scores" aria-label="Оценки классов"></ol>
+        <p class="muted">Классификатор различает 7 известных типов движения. Постороннее движение тоже может получить название упражнения. Softmax-оценка не является проверенной уверенностью.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

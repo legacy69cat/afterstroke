@@ -1,5 +1,6 @@
 :root { color-scheme:light; --bg:#f7f8f6; --ink:#17201c; --muted:#52635a; --line:#d8ded9; --accent:#1f6f64; --surface:#fff; --error:#a02b2b; font:16px/1.55 system-ui,sans-serif; }
 * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--ink); }
+video { width:100%; aspect-ratio:4/3; object-fit:contain; background:#17201c; border-radius:6px; transform:scaleX(-1); }
 header { display:flex; gap:24px; justify-content:space-between; padding:18px max(24px,calc((100% - 1160px)/2)); border-bottom:1px solid var(--line); }
 header span,.muted { color:var(--muted); } main { max-width:1208px; padding:32px 24px 60px; margin:auto; }
 h1 { font-size:30px; line-height:1.25; margin:0 0 12px; font-weight:600; } h2 { font-size:20px; margin:0 0 18px; font-weight:600; }

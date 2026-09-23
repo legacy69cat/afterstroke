@@ -16,8 +16,10 @@ from .data import JOINTS, LABELS, LABELS_RU, SCHEMA, preprocess
 from .download import DATA, ROOT, checksum
 from .infer import MovementRecognizer
 from .train import scores
+from .webcam_transfer import WebcamRecognizer
 
 ASSETS = Path(__file__).with_name("demo_assets")
+FRONTEND = ROOT.parent / "frontend"
 
 
 class ResearchDemo:
@@ -26,6 +28,7 @@ class ResearchDemo:
         if self.model.neural_model is None:
             raise ValueError("Demo requires the trained Temporal CNN checkpoint")
         self.archive = archive
+        self.webcam = WebcamRecognizer(ROOT / "runs/webcam-transfer-v1")
         reference = json.loads((run / "metrics.json").read_text())
         manifest = json.loads((run / "split-manifest.json").read_text())
         if checksum(archive) != reference["dataset"]["sha256"]:
@@ -135,7 +138,7 @@ def handler_for(demo):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header(
                 "Content-Security-Policy",
-                "default-src 'self'; frame-ancestors 'none'; object-src 'none'",
+                "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'",
             )
             self.end_headers()
             self.wfile.write(payload)
@@ -157,10 +160,45 @@ def handler_for(demo):
                 "/": ("index.html", "text/html; charset=utf-8"),
                 "/demo.js": ("demo.js", "text/javascript; charset=utf-8"),
                 "/demo.css": ("demo.css", "text/css; charset=utf-8"),
+                "/webcam": ("webcam.html", "text/html; charset=utf-8"),
+                "/webcam.js": ("webcam.js", "text/javascript; charset=utf-8"),
             }
             if path in assets:
                 filename, mime = assets[path]
                 return self.send(200, (ASSETS / filename).read_bytes(), mime)
+            local_assets = {
+                "/vision.mjs": (
+                    FRONTEND / "node_modules/@mediapipe/tasks-vision/vision_bundle.mjs",
+                    "text/javascript",
+                ),
+                "/pose.task": (
+                    FRONTEND / "desktop/public/models/pose_landmarker_lite.task",
+                    "application/octet-stream",
+                ),
+            }
+            for asset in (FRONTEND / "desktop/public/mediapipe/wasm").glob("*"):
+                if asset.suffix in {".js", ".wasm"}:
+                    local_assets["/wasm/" + asset.name] = (
+                        asset,
+                        "application/wasm"
+                        if asset.suffix == ".wasm"
+                        else "text/javascript",
+                    )
+            if path in local_assets:
+                filename, mime = local_assets[path]
+                if not filename.is_file():
+                    return self.send(
+                        404, {"error": "Локальная модель позы не установлена."}
+                    )
+                return self.send(200, filename.read_bytes(), mime)
+            if path == "/api/webcam/status":
+                return self.send(
+                    200,
+                    {
+                        "available": demo.webcam.model is not None,
+                        "webcam_validated": False,
+                    },
+                )
             if path == "/api/model":
                 return self.send(200, demo.info)
             if path.startswith("/api/sample/"):
@@ -173,15 +211,18 @@ def handler_for(demo):
         def do_POST(self):
             if not self.valid_origin():
                 return self.send(403, {"error": "Откройте локальный адрес демо."})
-            if self.path != "/api/predict":
+            if self.path not in {"/api/predict", "/api/webcam/predict"}:
                 return self.send(404, {"error": "Страница не найдена."})
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 1024:
+                limit = 1_500_000 if self.path == "/api/webcam/predict" else 1024
+                if not 0 < length <= limit:
                     return self.send(400, {"error": "Некорректный запрос."})
                 body = json.loads(self.rfile.read(length))
                 if not isinstance(body, dict):
                     raise TypeError("Object required")
+                if self.path == "/api/webcam/predict":
+                    return self.send(200, demo.webcam.predict(body))
                 return self.send(200, demo.predict(body.get("id")))
             except (ValueError, TypeError):
                 return self.send(400, {"error": "Выберите запись из тестового набора."})

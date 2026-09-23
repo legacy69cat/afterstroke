@@ -1,0 +1,17 @@
+{
+  "source_test": {"accuracy": 0.9786476868327402, "macro_f1": 0.9785059603778815},
+  "source_patient_test": {"accuracy": 0.9464285714285714, "macro_f1": 0.9450128415645657},
+  "counts": {"train": 1437, "validation": 240, "test": 281},
+  "webcam_test": null,
+  "selected_epoch": 4,
+  "seed": 42,
+  "train_noise_std": 0.01,
+  "dataset": {
+    "name": "IntelliRehabDS",
+    "version": "2.0.1",
+    "license": "CC-BY-4.0",
+    "url": "https://zenodo.org/records/4610859",
+    "sha256": "a5fa88829f8538d415e0f0a24d5cdf473a006e23cba5d845ed0f0176cb6c8106"
+  },
+  "warning": "Kinect-only training and evaluation. Webcam domain transfer is unvalidated."
+}
