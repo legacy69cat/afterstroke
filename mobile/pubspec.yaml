@@ -36,6 +36,8 @@ dependencies:
   cupertino_icons: ^1.0.8
   camera: ^0.12.1
   http: ^1.6.0
+  flutter_tts: ^4.2.5
+  url_launcher: ^6.3.2
   shared_preferences: ^2.5.5
   flutter_blue_plus: 2.3.13
 

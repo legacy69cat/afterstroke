@@ -102,7 +102,12 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
   final selectedSteps = <int>[];
   int targetIndex = 2;
   int dayProgress = 0;
-  final dayOrder = <String>['Прогулка', 'Завтрак', 'Умыться', 'Лекарства'];
+  final dayOrder = <String>[
+    'Выйти из дома',
+    'Обуться',
+    'Одеться',
+    'Взять ключи',
+  ];
 
   String get _title => switch (widget.type) {
     CognitiveGameType.plan => 'Запомни план',
@@ -121,7 +126,7 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
       reveal
           ? 'Запомните предметы, затем покажите изменение.'
           : 'Какой предмет появился?',
-    CognitiveGameType.day => 'Нажимайте дела в спокойном порядке дня.',
+    CognitiveGameType.day => 'Сборы на прогулку: одеться, обуться, взять ключи, выйти из дома. Выберите действия по порядку.',
   };
 
   void _award(String text) => setState(() {
@@ -174,10 +179,10 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
 
   void _pickDayStep(int index) {
     const expectedOrder = <String>[
-      'Умыться',
-      'Завтрак',
-      'Лекарства',
-      'Прогулка',
+      'Одеться',
+      'Обуться',
+      'Взять ключи',
+      'Выйти из дома',
     ];
     if (dayOrder[index] != expectedOrder[dayProgress]) {
       setState(
@@ -194,7 +199,7 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
       _award('Порядок собран. +1 жетон');
       setState(() {
         dayProgress = 0;
-        dayOrder.addAll(['Прогулка', 'Завтрак', 'Умыться', 'Лекарства']);
+        dayOrder.addAll(['Выйти из дома', 'Обуться', 'Одеться', 'Взять ключи']);
       });
     }
   }
@@ -241,11 +246,11 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
 
   Widget _planField() {
     const steps = <(IconData, String)>[
-      (Icons.local_drink_outlined, 'Налить воду'),
-      (Icons.medication_outlined, 'Взять лекарство'),
-      (Icons.check_circle_outline, 'Отметить приём'),
+      (Icons.book_outlined, 'Взять книгу'),
+      (Icons.menu_book, 'Открыть книгу'),
+      (Icons.bookmark_outline, 'Положить закладку'),
     ];
-    return Column(
+    return ListView(
       children: [
         if (reveal)
           FilledButton.tonalIcon(
@@ -257,13 +262,13 @@ class _CognitiveGamePageState extends State<CognitiveGamePage> {
             label: const Text('Скрыть шаги и начать'),
           ),
         const SizedBox(height: 12),
-        for (var i = 0; i < steps.length; i++)
+        for (final i in reveal ? [0, 1, 2] : [2, 0, 1])
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: FilledButton.tonalIcon(
               onPressed: reveal ? null : () => _pickPlanStep(i),
-              icon: Icon(reveal ? steps[i].$1 : Icons.help_outline),
-              label: Text(reveal ? '${i + 1}. ${steps[i].$2}' : 'Шаг ${i + 1}'),
+              icon: Icon(steps[i].$1),
+              label: Text(reveal ? '${i + 1}. ${steps[i].$2}' : steps[i].$2),
             ),
           ),
       ],

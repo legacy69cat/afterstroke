@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 class FineMotorPage extends StatelessWidget {
@@ -70,7 +72,32 @@ class _FineMotorGameState extends State<FineMotorGame> {
   final activePointers = <int>{};
   final trail = <Offset>[];
   double lastScale = 1;
-  bool beat = true;
+  bool beat = false;
+  bool tappedBeat = false;
+  bool pinched = false;
+  Timer? rhythm;
+  final pointerTargets = <int, int>{};
+  bool pairCounted = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.title == 'Ритм') {
+      rhythm = Timer.periodic(const Duration(milliseconds: 1000), (_) {
+        if (!mounted) return;
+        setState(() {
+          beat = !beat;
+          tappedBeat = false;
+        });
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    rhythm?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(title: Text(widget.title)),
@@ -92,22 +119,57 @@ class _FineMotorGameState extends State<FineMotorGame> {
 
   Widget _gameField() {
     if (widget.title == 'Две точки') {
-      return Listener(
-        onPointerDown: (event) => setState(() {
-          activePointers.add(event.pointer);
-          if (activePointers.length == 2) score++;
-        }),
-        onPointerUp: (event) =>
-            setState(() => activePointers.remove(event.pointer)),
-        child: Row(
-          children: [_circle('1'), const SizedBox(width: 24), _circle('2')],
-        ),
+      return Row(
+        children: [
+          for (final target in [1, 2])
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Listener(
+                  onPointerDown: (event) => setState(() {
+                    pointerTargets[event.pointer] = target;
+                    if (pointerTargets.values.toSet().length == 2 &&
+                        !pairCounted) {
+                      score++;
+                      pairCounted = true;
+                    }
+                  }),
+                  onPointerUp: (event) => releasePointer(event.pointer),
+                  onPointerCancel: (event) => releasePointer(event.pointer),
+                  child: Center(
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '$target',
+                            style: Theme.of(context).textTheme.displayMedium,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       );
     }
     if (widget.title == 'Щипок') {
       return GestureDetector(
+        onScaleStart: (_) {
+          pinched = false;
+          lastScale = 1;
+        },
         onScaleUpdate: (details) {
-          if (details.scale < .72 && lastScale >= .72) setState(() => score++);
+          if (details.pointerCount >= 2 && details.scale < .72 && !pinched) {
+            setState(() => score++);
+            pinched = true;
+          }
           lastScale = details.scale;
         },
         child: const Center(
@@ -127,8 +189,10 @@ class _FineMotorGameState extends State<FineMotorGame> {
     }
     return GestureDetector(
       onTap: () => setState(() {
-        if (beat) score++;
-        beat = !beat;
+        if (beat && !tappedBeat) {
+          score++;
+          tappedBeat = true;
+        }
       }),
       child: Center(
         child: AnimatedContainer(
@@ -139,27 +203,22 @@ class _FineMotorGameState extends State<FineMotorGame> {
             color: beat ? Colors.teal : Colors.teal.shade100,
             shape: BoxShape.circle,
           ),
-          child: const Center(
-            child: Text('Нажмите\nв ритм', textAlign: TextAlign.center),
+          child: Center(
+            child: Text(beat ? 'Нажмите сейчас' : 'Подождите', textAlign: TextAlign.center),
           ),
         ),
       ),
     );
   }
 
-  Widget _circle(String label) => Expanded(
-    child: Container(
-      decoration: BoxDecoration(
-        color: Colors.teal.shade100,
-        shape: BoxShape.circle,
-      ),
-      child: Center(child: Text(label, style: const TextStyle(fontSize: 48))),
-    ),
-  );
+  void releasePointer(int pointer) => setState(() {
+    pointerTargets.remove(pointer);
+    if (pointerTargets.isEmpty) pairCounted = false;
+  });
 }
 
 class _TrailPainter extends CustomPainter {
-  _TrailPainter(this.points);
+  _TrailPainter(List<Offset> points) : points = List.of(points);
   final List<Offset> points;
   @override
   void paint(Canvas canvas, Size size) {

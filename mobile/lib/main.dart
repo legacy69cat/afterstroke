@@ -5,8 +5,17 @@ import 'login_page.dart';
 import 'heart_rate_page.dart';
 import 'fine_motor_page.dart';
 import 'cognitive_page.dart';
+import 'local_store.dart';
+import 'communication_page.dart';
+import 'help_page.dart';
+import 'wellbeing_page.dart';
+import 'medication_page.dart';
 
-void main() => runApp(const RehabBridgeApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalStore.instance.load();
+  runApp(const RehabBridgeApp());
+}
 
 class RehabBridgeApp extends StatelessWidget {
   const RehabBridgeApp({super.key});
@@ -28,7 +37,21 @@ class RehabBridgeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: _theme(light),
       darkTheme: _theme(dark),
-      home: const LoginPage(),
+      builder: (context, child) => ListenableBuilder(
+        listenable: LocalStore.instance,
+        builder: (context, _) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(
+              MediaQuery.textScalerOf(context).scale(1) *
+                  LocalStore.instance.textScale,
+            ),
+          ),
+          child: child!,
+        ),
+      ),
+      home: LocalStore.instance.configured
+          ? const LoginPage()
+          : const _FirstReadingSetup(),
     );
   }
 
@@ -254,6 +277,15 @@ class _RoutinePanel extends StatelessWidget {
             label: const Text('Начать занятие'),
           ),
           const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const HelpPage()),
+            ),
+            icon: const Icon(Icons.phone_outlined),
+            label: const Text('Связаться с близким'),
+          ),
+          const SizedBox(height: 12),
           Text(
             'Остановитесь, если стало больно или трудно. Результат вы отмечаете сами.',
             style: Theme.of(context).textTheme.bodyMedium,
@@ -282,6 +314,13 @@ class _WellbeingPanel extends StatelessWidget {
         const Text(
           'Отметьте только то, что хотите. Это не медицинское измерение.',
         ),
+        OutlinedButton(
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const WellbeingPage()),
+          ),
+          child: const Text('Записать самочувствие'),
+        ),
         const SizedBox(height: 16),
         const _StatusRow(
           icon: Icons.water_drop_outlined,
@@ -295,10 +334,14 @@ class _WellbeingPanel extends StatelessWidget {
           value: 'Не записано',
         ),
         const Divider(height: 28),
-        const _StatusRow(
-          icon: Icons.medication_outlined,
-          label: 'Лекарства',
-          value: 'Проверить план',
+        ListTile(
+          leading: const Icon(Icons.medication_outlined),
+          title: const Text('Мои лекарства'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const MedicationPage()),
+          ),
         ),
       ],
     ),
@@ -369,10 +412,26 @@ class PracticeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        const _ExerciseTile(
+        _ExerciseTile(
           title: 'Чтение вслух',
-          detail: 'Скоро будет доступно',
+          detail: 'Послушайте и повторите фразы',
           icon: Icons.record_voice_over_outlined,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const CommunicationPage(practice: true),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _ExerciseTile(
+          title: 'Карточки общения',
+          detail: 'Еда, вода, помощь и другие просьбы',
+          icon: Icons.chat_bubble_outline,
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const CommunicationPage()),
+          ),
         ),
       ],
     ),
@@ -416,12 +475,34 @@ class JournalScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _PageFrame(
     title: 'Дневник',
-    child: Center(
-      child: Text(
-        'Здесь появится история ваших занятий.',
-        style: Theme.of(context).textTheme.titleLarge,
-        textAlign: TextAlign.center,
-      ),
+    child: ListenableBuilder(
+      listenable: LocalStore.instance,
+      builder: (context, _) {
+        final entries = LocalStore.instance.sessions.reversed.toList();
+        final health = LocalStore.instance.wellbeing.reversed.toList();
+        if (entries.isEmpty && health.isEmpty) {
+          return const Text('Пока нет сохранённых записей.');
+        }
+        return Column(
+          children: [
+            for (final entry in health)
+              ListTile(
+                title: const Text('Самочувствие'),
+                subtitle: Text(
+                  '${DateTime.parse(entry['at'] as String).toLocal().toString().split('.').first}\nДавление: ${entry['systolic'] ?? '—'}/${entry['diastolic'] ?? '—'}; сон: ${entry['sleep'] ?? '—'} ч; настроение: ${entry['mood'] ?? '—'}',
+                ),
+              ),
+            for (final entry in entries)
+              ListTile(
+                title: Text(entry['title'] as String),
+                subtitle: Text(
+                  '${DateTime.parse(entry['at'] as String).toLocal().toString().split('.').first}\n${entry['repetitions']} повторов — отмечено вами',
+                ),
+                isThreeLine: true,
+              ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -440,10 +521,14 @@ class ProfileScreen extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 16),
-        const _StatusRow(
-          icon: Icons.format_size,
-          label: 'Размер текста',
-          value: 'Системный',
+        ListTile(
+          leading: const Icon(Icons.format_size),
+          title: const Text('Размер текста'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const ReadingSettings()),
+          ),
         ),
         const Divider(height: 28),
         const _StatusRow(
@@ -493,6 +578,7 @@ class MovementSessionScreen extends StatefulWidget {
 class _MovementSessionScreenState extends State<MovementSessionScreen> {
   int _repetitions = 0;
   bool _paused = false;
+  bool _saving = false;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -585,12 +671,51 @@ class _MovementSessionScreenState extends State<MovementSessionScreen> {
                     icon: const Icon(Icons.stop_circle_outlined),
                     label: const Text('Завершить без сохранения'),
                   ),
+                  FilledButton.icon(
+                    onPressed: _saving || _repetitions == 0
+                        ? null
+                        : () async {
+                            setState(() => _saving = true);
+                            try {
+                              await LocalStore.instance.saveSession(
+                                'Движение руки вперёд',
+                                _repetitions,
+                              );
+                              if (context.mounted) Navigator.pop(context);
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'Не удалось сохранить. Повторите попытку.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            } finally {
+                              if (mounted) setState(() => _saving = false);
+                            }
+                          },
+                    icon: const Icon(Icons.save_outlined),
+                    label: const Text('Сохранить занятие'),
+                  ),
                 ],
               ),
             ),
           ),
         ),
       ),
+    ),
+  );
+}
+
+class _FirstReadingSetup extends StatelessWidget {
+  const _FirstReadingSetup();
+  @override
+  Widget build(BuildContext context) => ReadingSettings(
+    onDone: () => Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(builder: (_) => const LoginPage()),
     ),
   );
 }

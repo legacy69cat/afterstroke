@@ -3,6 +3,8 @@
 !.env.example
 node_modules/
 .venv/
+.venv-mobile/
+.local/
 .next/
 __pycache__/
 *.pyc
